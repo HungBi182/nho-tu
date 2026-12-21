@@ -1,0 +1,50 @@
+name: Build IPA
+
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npx expo prebuild --platform ios --no-install
+      - run: pod install
+        working-directory: ios
+      # Không ký ở đây: Sideloadly ký lại bằng Apple ID của bạn.
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild -workspace ios/NhoTu.xcworkspace -scheme NhoTu -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee xcodebuild.log | grep -E "error:|warning: unre|BUILD" || true
+          grep -q 'BUILD SUCCEEDED' xcodebuild.log
+      - name: Pack
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/NhoTu.app Payload/
+          zip -qry NhoTu.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: NhoTu-ipa
+          path: NhoTu.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: xcodebuild-log
+          path: xcodebuild.log
+          if-no-files-found: ignore

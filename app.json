@@ -1,0 +1,36 @@
+{
+  "expo": {
+    "name": "NhoTu",
+    "slug": "nho-tu",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.nhotu.flashcards",
+      "infoPlist": {
+        "CFBundleDisplayName": "Nhớ Từ",
+        "CFBundleDevelopmentRegion": "vi",
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      "expo-font",
+      "@react-native-community/datetimepicker",
+      [
+        "expo-notifications",
+        {
+          "enableRemoteNotifications": false
+        }
+      ]
+    ],
+    "platforms": [
+      "ios",
+      "web"
+    ]
+  }
+}

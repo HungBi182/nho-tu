@@ -1,0 +1,26 @@
+# Nhớ Từ
+
+App thẻ ghi nhớ tiếng Anh cho iPhone, viết bằng Expo. Dữ liệu chỉ nằm trên máy.
+
+## Xem nhanh trên iPhone (không cần build)
+
+1. Cài app Expo Go từ App Store, cho iPhone dùng chung Wi-Fi với máy tính.
+2. Chạy `npx expo start` rồi quét mã QR bằng Camera.
+
+Trong Expo Go, nút trên thông báo chỉ chạy khi app chưa bị tắt hẳn. Bản cài bằng .ipa thì không bị giới hạn này.
+
+## Lấy file .ipa và cài bằng Sideloadly
+
+1. Đưa code lên một repo GitHub. Tab Actions tự chạy "Build IPA".
+2. Xong thì mở lần chạy đó, tải `NhoTu-ipa` ở cuối trang và giải nén ra `NhoTu.ipa`.
+3. Cắm iPhone, mở Sideloadly, kéo file vào, nhập Apple ID, bấm Start.
+4. Trên iPhone: Cài đặt > Cài đặt chung > VPN và Quản lý thiết bị > tin cậy Apple ID của bạn. Bật Chế độ nhà phát triển nếu máy hỏi.
+
+Apple ID miễn phí thì app hết hạn sau 7 ngày. Cài đè bằng đúng Apple ID đó, đừng xoá app trước, để giữ dữ liệu.
+
+## Các phần chính
+
+- `src/logic.ts`: luật ưu tiên, lịch nhắc, lượt ôn. Test: `npm test`.
+- `src/notify.ts`: hẹn thông báo và nhận phản hồi.
+- `modules/answer-log`: phần Swift ghi lần chấm trên thông báo khi app đã tắt.
+- `src/ui.tsx`: màu và font ở đầu file.
