@@ -23,4 +23,5 @@ Apple ID miễn phí thì app hết hạn sau 7 ngày. Cài đè bằng đúng A
 - `src/logic.ts`: luật ưu tiên, lịch nhắc, lượt ôn. Test: `npm test`.
 - `src/notify.ts`: hẹn thông báo và nhận phản hồi.
 - `modules/answer-log`: phần Swift ghi lần chấm trên thông báo khi app đã tắt.
+- `targets/meaning`, `plugins/with-meaning.js`: phần hiện nghĩa khi nhấn giữ thông báo.
 - `src/ui.tsx`: màu và font ở đầu file.

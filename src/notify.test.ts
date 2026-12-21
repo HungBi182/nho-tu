@@ -4,6 +4,13 @@ import { registerHooks } from 'node:module';
 registerHooks({ resolve: (s, c, n) => n(s.startsWith('./') && !s.endsWith('.ts') ? s + '.ts' : s, c) });
 const sched = new Map<string, any>(), disk = new Map<string, string>();
 let log: any[] = [], respond: any, appChange: any, last: any = null;
+// Giống CategoriesModule.swift: đọc danh sách, chờ, rồi ghi đè cả danh sách. Gọi song song thì mất bớt.
+let categories: string[] = [];
+const setCategory = async (id: string) => {
+  const current = categories;
+  await new Promise((r) => setTimeout(r, 5));
+  categories = [...current.filter((x) => x !== id), id];
+};
 mock.module('react-native', { namedExports: { Platform: { OS: 'ios' }, AppState: { addEventListener: (_: any, f: any) => ((appChange = f), { remove() {} }) } } });
 mock.module('@react-native-async-storage/async-storage', { defaultExport: { getItem: async (k: string) => disk.get(k) ?? null, setItem: async (k: string, v: string) => void disk.set(k, v) } });
 mock.module('react', { namedExports: { useSyncExternalStore() {} } });
@@ -13,7 +20,7 @@ mock.module('expo-notifications', { namedExports: {
   getPermissionsAsync: async () => ({ granted: true }), requestPermissionsAsync: async () => ({ granted: true }),
   cancelAllScheduledNotificationsAsync: async () => sched.clear(), cancelScheduledNotificationAsync: async (i: string) => void sched.delete(i),
   scheduleNotificationAsync: async (r: any) => void sched.set(r.identifier, r),
-  setNotificationHandler() {}, setNotificationCategoryAsync: async () => {}, addNotificationResponseReceivedListener: (f: any) => ((respond = f), { remove() {} }),
+  setNotificationHandler() {}, setNotificationCategoryAsync: setCategory, addNotificationResponseReceivedListener: (f: any) => ((respond = f), { remove() {} }),
   getLastNotificationResponse: () => last, clearLastNotificationResponse: () => (last = null) } });
 const wait = (ms = 50) => new Promise((r) => setTimeout(r, ms));
 test('thông báo', async () => {
@@ -27,6 +34,7 @@ test('thông báo', async () => {
   const opened: number[] = [];
   N.startNotifications((id: number) => opened.push(id));
   await wait();
+  assert.deepEqual([...categories].sort(), ['graded', 'word']);
   const w = (id: number) => S.get().words.find((x: any) => x.id === id);
   assert.deepEqual(w(1).h, [0, 0]); assert.deepEqual(w(2).h, [1]); assert.equal(log.length, 0); assert.deepEqual(opened, [3]);
   assert.deepEqual(L.revive(disk.get('nho-tu-v1')!).words.find((x: any) => x.id === 1).h, [0, 0]);

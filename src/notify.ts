@@ -10,14 +10,14 @@ const supported = Platform.OS === 'ios';
 
 const content = (w: Word): N.NotificationContentInput => {
   const n = misses(w);
-  const front = get().opt.vi ? w.vi : last(w) === 0 ? `Bạn đã quên từ này ${n} lần. Nhấn giữ để chấm.` : 'Còn nhớ nghĩa không? Nhấn giữ để chấm.';
+  const front = get().opt.vi ? w.vi : last(w) === 0 ? `Bạn đã quên từ này ${n} lần. Nhấn giữ để xem nghĩa.` : 'Còn nhớ nghĩa không? Nhấn giữ để xem.';
   const frontCategory = get().opt.vi ? 'graded' : 'word';
   return {
     title: w.en,
     body: front,
     sound: 'default',
     categoryIdentifier: frontCategory,
-    data: { wordId: w.id, front, back: w.vi, frontCategory },
+    data: { wordId: w.id, front, back: w.vi, ex: w.ex, frontCategory },
   };
 };
 
@@ -125,8 +125,10 @@ export const startNotifications = (open: (id: number) => void) => {
   const yes = { identifier: 'remember', buttonTitle: 'Đã nhớ', options: quiet };
   const no = { identifier: 'forget', buttonTitle: 'Chưa nhớ', options: { ...quiet, isDestructive: true } };
   const peek = { identifier: 'peek', buttonTitle: 'Xem nghĩa', options: quiet };
-  void N.setNotificationCategoryAsync('word', [peek, yes, no]);
-  void N.setNotificationCategoryAsync('graded', [yes, no]);
+  // Phải lần lượt: thư viện đọc rồi ghi đè cả danh sách, gọi song song thì mất một bộ nút.
+  N.setNotificationCategoryAsync('word', [peek, yes, no])
+    .then(() => N.setNotificationCategoryAsync('graded', [yes, no]))
+    .catch((e) => console.warn('Không đăng ký được nút thông báo', e));
 
   const sub = N.addNotificationResponseReceivedListener((r) => onResponse(r, open));
   const first = N.getLastNotificationResponse();
