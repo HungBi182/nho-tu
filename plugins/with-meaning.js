@@ -61,6 +61,9 @@ const addTarget = (project, bundleId) => {
       CLANG_ENABLE_MODULES: 'YES',
       APPLICATION_EXTENSION_API_ONLY: 'YES',
       SKIP_INSTALL: 'YES',
+      // Code chỉ dùng một protocol của UserNotificationsUI nên trình liên kết tự bỏ framework này, và khung thông báo
+      // sẽ trắng vì iOS không nạp được phần mở rộng. Ép giữ lại.
+      OTHER_LDFLAGS: '"$(inherited) -Wl,-needed_framework,UserNotificationsUI"',
       LD_RUNPATH_SEARCH_PATHS: '"$(inherited) @executable_path/Frameworks @executable_path/../../Frameworks"',
     });
   }
