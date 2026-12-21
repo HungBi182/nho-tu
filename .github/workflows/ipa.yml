@@ -10,8 +10,9 @@ permissions:
 
 jobs:
   ipa:
-    runs-on: macos-26
-    timeout-minutes: 60
+    # Máy Intel: cùng Xcode với macos-26, dùng vì dòng chip Apple (macos-26) hay hết máy trống.
+    runs-on: macos-26-intel
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
