@@ -6,11 +6,11 @@ const K: any = await import('./lookup.ts'), B: any = await import('./backup.ts')
 const day = '2026-12-22';
 
 test('đọc câu trả lời của AI: lọc trường sai dạng, không văng lỗi', () => {
-  assert.deepEqual(K.readCheck({ fix: 'Suppose  to be', senses: [{ vi: 'phải', ex: 5 }, { vi: '' }, null] }, 'suppose to be'), { fix: '', senses: [{ vi: 'phải', ex: '', pos: '' }] });
+  assert.deepEqual(K.readCheck({ fix: 'Suppose  to be', senses: [{ vi: 'phải', ex: 5 }, { vi: '' }, null] }, 'suppose to be'), { fix: '', senses: [{ vi: 'phải', ex: '', tr: '', pos: '' }] });
   assert.equal(K.readCheck({ fix: 'supposed to be' }, 'suppose to be').fix, 'supposed to be');
   for (const bad of [null, 5, 'x', [], { senses: 'x', alt: 3, learn: {} }]) {
     assert.deepEqual(K.readCheck(bad, 'a'), { fix: '', senses: [] });
-    assert.equal(K.readLine(bad), null); assert.equal(K.readSay(bad), null); assert.equal(K.readEntry(bad, 'q').word, 'q');
+    assert.equal(K.readLine(bad), null); assert.equal(K.readSay(bad), null); assert.equal(K.readExplain(bad), null);
   }
   const say = K.readSay({ pick: 'lạ', daily: { en: 'Hi', learn: [{ en: 'a', vi: 'b' }, { en: 'c' }] }, formal: { en: 'Hello' } });
   assert.equal(say.pick, 'daily'); assert.equal(say.daily.learn.length, 1); assert.deepEqual(say.formal.learn, []); assert.equal(say.avoid.en, '');

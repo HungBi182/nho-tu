@@ -6,6 +6,7 @@ export type Word = {
   en: string;
   vi: string;
   ex: string;
+  tr?: string; // bản dịch của câu ví dụ
   day: string; // yyyy-mm-dd theo giờ trên máy
   auto?: boolean; // câu ví dụ do AI viết
   h: Grade[]; // lịch sử chấm, cũ trước mới sau
@@ -125,7 +126,7 @@ export const grade = (s: State, id: number, g: Grade): State => ({
   words: s.words.map((w) => (w.id === id ? { ...w, h: [...w.h, g].slice(-50) } : w)),
 });
 
-export type Draft = { en: string; vi: string; ex: string; day: string; auto?: boolean }; // auto: câu ví dụ do AI viết
+export type Draft = { en: string; vi: string; ex: string; tr?: string; day: string; auto?: boolean }; // auto: câu ví dụ do AI viết
 /** Trả về câu báo lỗi, hoặc null nếu lưu được. */
 export const check = (s: State, d: Draft, editing?: number): { field: 'en' | 'vi'; text: string } | null => {
   const en = d.en.trim().toLowerCase();
@@ -136,27 +137,38 @@ export const check = (s: State, d: Draft, editing?: number): { field: 'en' | 'vi
 };
 export const put = (s: State, d: Draft, editing?: number): State => {
   const v = { en: d.en.trim(), vi: d.vi.trim(), ex: d.ex.trim(), day: d.day };
+  // Bản dịch đi theo câu: đổi câu mà không kèm bản dịch mới thì bỏ bản cũ.
+  const tr = (old?: Word) => (v.ex && (d.tr ?? (v.ex === old?.ex ? old.tr : ''))?.trim()) || undefined;
   // Câu AI viết theo từ và nghĩa cũ: đổi từ hay nghĩa thì bỏ câu đó để AI viết lại. Câu người dùng tự gõ thì giữ.
   const edited = (w: Word): Word => {
-    if (d.auto && v.ex !== w.ex) return { ...w, ...v, auto: true };
-    if (!w.auto || v.ex !== w.ex) return { ...w, ...v, auto: false };
-    return v.en === w.en && v.vi === w.vi ? { ...w, ...v } : { ...w, ...v, ex: '', auto: false };
+    if (d.auto && v.ex !== w.ex) return { ...w, ...v, tr: tr(w), auto: true };
+    if (!w.auto || v.ex !== w.ex) return { ...w, ...v, tr: tr(w), auto: false };
+    return v.en === w.en && v.vi === w.vi ? { ...w, ...v, tr: tr(w) } : { ...w, ...v, ex: '', tr: undefined, auto: false };
   };
   return editing
     ? { ...s, words: s.words.map((w) => (w.id === editing ? edited(w) : w)) }
-    : { ...s, n: s.n + 1, words: [{ id: s.n, h: [], ...v, ...(d.auto && v.ex && { auto: true }) }, ...s.words] };
+    : { ...s, n: s.n + 1, words: [{ id: s.n, h: [], ...v, ...(tr() && { tr: tr() }), ...(d.auto && v.ex && { auto: true }) }, ...s.words] };
 };
 
 // ---------- Câu ví dụ ----------
 export const needExample = (words: Word[]) => words.filter((w) => !w.ex.trim());
-/** Ghép câu AI trả về vào kho. Từ đã bị sửa, xoá hay tự thêm câu trong lúc chờ thì bỏ qua. */
+/** Từ cần AI: chưa có câu, hoặc có câu mà chưa có bản dịch. */
+export const needAI = (words: Word[]) => words.filter((w) => !w.ex.trim() || !w.tr);
+/** Ghép câu và bản dịch AI trả về vào kho. Từ đã bị sửa, xoá hay đổi câu trong lúc chờ thì bỏ qua. */
 export const fillExamples = (s: State, asked: Word[], reply: unknown): State => {
   const items = (reply as { items?: unknown } | null)?.items;
-  const got = new Map<number, string>();
+  const text = (x: unknown, max: number) => (typeof x === 'string' && x.trim().length <= max ? x.trim() : '');
+  const got = new Map<number, { ex: string; tr: string }>();
   for (const x of Array.isArray(items) ? items : [])
-    if (typeof x?.ex === 'string' && x.ex.trim() && x.ex.length <= 200) got.set(Number(x.id), x.ex.trim());
-  const same = (w: Word) => asked.some((a) => a.id === w.id && a.en === w.en && a.vi === w.vi);
-  return { ...s, words: s.words.map((w) => (got.has(w.id) && !w.ex.trim() && same(w) ? { ...w, ex: got.get(w.id)!, auto: true } : w)) };
+    if (x) got.set(Number(x.id), { ex: text(x.ex, 200), tr: text(x.dich, 300) });
+  const same = (w: Word) => asked.some((a) => a.id === w.id && a.en === w.en && a.vi === w.vi && a.ex === w.ex);
+  const filled = (w: Word): Word => {
+    const g = got.get(w.id);
+    if (!g || !same(w)) return w;
+    if (w.ex.trim()) return g.tr && !w.tr ? { ...w, tr: g.tr } : w; // câu có sẵn thì chỉ thêm bản dịch
+    return g.ex ? { ...w, ex: g.ex, ...(g.tr && { tr: g.tr }), auto: true } : w;
+  };
+  return { ...s, words: s.words.map(filled) };
 };
 /** Cắt câu thành [trước, từ đang học, sau] để tô đậm. Nhận cả dạng chia thường gặp; không thấy thì trả về cả câu ở phần đầu. */
 export const splitExample = (ex: string, en: string): [string, string, string] => {
@@ -209,12 +221,12 @@ export const revive = (raw: string | null): State => {
   };
 };
 
-const SAMPLES: [string, string, string][] = [
-  ['reluctant', 'miễn cưỡng, ngần ngại', 'She was reluctant to leave.'],
-  ['commute', 'đi lại từ nhà tới chỗ làm', 'I commute by bus every day.'],
-  ['take something for granted', 'coi điều gì là hiển nhiên, không biết trân trọng', 'Don’t take your health for granted.'],
-  ['thorough', 'kỹ lưỡng, thấu đáo', 'They did a thorough check.'],
-  ['stubborn', 'bướng bỉnh, cứng đầu', 'He is as stubborn as a mule.'],
+const SAMPLES: [string, string, string, string][] = [
+  ['reluctant', 'miễn cưỡng, ngần ngại', 'She was reluctant to leave.', 'Cô ấy ngần ngại không muốn về.'],
+  ['commute', 'đi lại từ nhà tới chỗ làm', 'I commute by bus every day.', 'Ngày nào tôi cũng đi làm bằng xe buýt.'],
+  ['take something for granted', 'coi điều gì là hiển nhiên, không biết trân trọng', 'Don’t take your health for granted.', 'Đừng nghĩ sức khoẻ là thứ lúc nào cũng có sẵn.'],
+  ['thorough', 'kỹ lưỡng, thấu đáo', 'They did a thorough check.', 'Họ đã kiểm tra rất kỹ.'],
+  ['stubborn', 'bướng bỉnh, cứng đầu', 'He is as stubborn as a mule.', 'Anh ấy cứng đầu như lừa.'],
 ];
 export const withSamples = (s: State, now = new Date()): State =>
-  SAMPLES.reduceRight((acc, [en, vi, ex]) => put(acc, { en, vi, ex, day: iso(now) }), s);
+  SAMPLES.reduceRight((acc, [en, vi, ex, tr]) => put(acc, { en, vi, ex, tr, day: iso(now) }), s);

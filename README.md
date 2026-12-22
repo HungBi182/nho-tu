@@ -24,8 +24,11 @@ Apple ID miễn phí thì app hết hạn sau 7 ngày. Cài đè bằng đúng A
 - `src/notify.ts`: hẹn thông báo và nhận phản hồi.
 - `modules/answer-log`: phần Swift ghi lần chấm trên thông báo khi app đã tắt.
 - `targets/meaning`, `plugins/with-meaning.js`: thẻ vàng khi nhấn giữ thông báo. Hai nút màu chỉ hiện khi bản cài có quyền App Group, không có thì dùng nút của iOS.
-- `src/ai.ts`: gọi Groq, dự phòng Gemini, tự viết câu ví dụ. Tên model ở đầu file.
-- `src/lookup.ts`, `src/ask.tsx`: câu hỏi gửi AI và tab Tra cứu.
+- `src/ai.ts`: gọi Groq, dự phòng Gemini, tự viết câu ví dụ và dịch câu. Tên model ở đầu file.
+- `src/dict.ts`, `src/dict-file.ts`, `assets/dict`: từ điển Anh-Việt dùng không cần mạng, lấy từ Wiktionary (CC BY-SA 4.0). Tạo lại bằng `tools/build-dict.mjs`.
+- `src/lookup.ts`, `src/ask.tsx`: câu hỏi gửi AI và tab Tra cứu. AI chỉ được gọi khi bấm nút.
+- `src/asked.ts`: 100 câu AI trả lời gần nhất, xem lại không tốn lượt.
 - `src/backup.ts`, `src/files.ts`: sao lưu và khôi phục bằng file.
+- `src/love.ts`, `src/checkin.tsx`: câu hỏi vui mỗi ngày, tắt sẵn. Nhấn giữ chữ Cài đặt 3 giây để bật; tên và ảnh chỉ nằm trên máy.
 - `src/usage.ts`: số lượt AI còn lại, hiện trong Cài đặt.
 - `src/ui.tsx`: màu và font ở đầu file.

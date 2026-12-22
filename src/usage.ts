@@ -41,6 +41,12 @@ const clock = (at: number, now: number) => {
   return `${hhmm(d.getHours() * 60 + d.getMinutes())}${today ? '' : ` ngày ${d.getDate()}/${d.getMonth() + 1}`}`;
 };
 
+/** Câu ngắn dưới nút hỏi AI. */
+export const costText = (u: Usage, groq: boolean, now: number) => {
+  const g = u.groq;
+  return groq && g.limit && g.wait <= now ? `Tốn 1 lượt, còn ${g.full <= now ? g.limit : g.left}/${g.limit} lượt` : 'Tốn 1 lượt AI';
+};
+
 /** Nội dung hiện trong Cài đặt. `bar` từ 0 đến 1, null thì không vẽ thanh. */
 export const describe = (p: keyof Usage, u: Usage, now: number): { bar: number | null; out: boolean; text: string; note: string } => {
   const g = u.groq;

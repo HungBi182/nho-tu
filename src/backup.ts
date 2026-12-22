@@ -18,7 +18,7 @@ export const fromBackup = (raw: string, now = new Date()): { words: Word[]; days
   const words = file.data.words.flatMap((w): Word[] => {
     if (!text(w?.en) || !text(w?.vi)) return [];
     const h = (Array.isArray(w.h) ? w.h : []).filter((g: unknown): g is Grade => g === 0 || g === 1).slice(-50);
-    return [{ id: 0, en: text(w.en), vi: text(w.vi), ex: text(w.ex), day: isDay(w.day) ? w.day : iso(now), h, ...(w.auto === true && { auto: true }) }];
+    return [{ id: 0, en: text(w.en), vi: text(w.vi), ex: text(w.ex), ...(text(w.ex) && text(w.tr) && { tr: text(w.tr) }), day: isDay(w.day) ? w.day : iso(now), h, ...(w.auto === true && { auto: true }) }];
   });
   return { words, days: (Array.isArray(file.data.days) ? file.data.days : []).filter(isDay) };
 };

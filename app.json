@@ -2,7 +2,7 @@
   "expo": {
     "name": "NhoTu",
     "slug": "nho-tu",
-    "version": "1.4.1",
+    "version": "1.6.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -29,7 +29,16 @@
         }
       ],
       "./plugins/with-meaning",
-      "expo-secure-store"
+      "expo-secure-store",
+      "expo-asset",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Nhớ Từ chỉ dùng ảnh bạn chọn, ảnh không rời khỏi máy.",
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ]
     ],
     "platforms": [
       "ios",

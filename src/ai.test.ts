@@ -41,7 +41,7 @@ test('tự viết câu: Groq hết lượt thì sang Gemini, không đè thay đ
     if (url.includes('groq')) return { ok: false, status: 429 };
     assert.equal(o.headers['x-goog-api-key'], 'g2');
     await midway();
-    const text = JSON.stringify({ items: [{ id: 1, ex: 'One is enough.' }, { id: '2', ex: 'Two is AI.' }, { id: 3, ex: 'đè' }, { id: 4, ex: '' }] });
+    const text = JSON.stringify({ items: [{ id: 1, ex: 'One is enough.', dich: 'Một là đủ.' }, { id: '2', ex: 'Two is AI.' }, { id: 3, ex: 'đè', dich: 'dịch' }, { id: 4, ex: '' }] });
     return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text }] } }] }) };
   }) as any;
   midway = async () => void (await S.update((s: any) => ({ ...s, words: s.words.map((w: any) => (w.id === 2 ? { ...w, ex: 'vừa gõ' } : w)) })));
@@ -50,12 +50,16 @@ test('tự viết câu: Groq hết lượt thì sang Gemini, không đè thay đ
   await wait(1200);
   const ex = (id: number) => S.get().words.find((w: any) => w.id === id).ex;
   assert.deepEqual([ex(1), ex(2), ex(3), ex(4)], ['One is enough.', 'vừa gõ', 'câu của tôi', '']);
-  assert.deepEqual(calls, ['groq', 'gemini']); // từ AI không viết được thì không hỏi lại mãi
+  const tr = (id: number) => S.get().words.find((w: any) => w.id === id).tr;
+  assert.deepEqual([tr(1), tr(2), tr(3), tr(4)], ['Một là đủ.', undefined, 'dịch', undefined]); // câu tự gõ được dịch, không bị đổi
+  assert.ok(calls.length <= 4, calls.join()); // từ AI không viết được thì không hỏi lại mãi
   midway = async () => {};
   await add('five');
   globalThis.fetch = (async () => ({ ok: true, json: async () => ({ choices: [{ message: { content: '{"items":[{"id":5,"ex":"High five!"}]}' } }] }) })) as any;
   await wait(1200);
   assert.equal(ex(5), 'High five!');
+  await S.update((s: any) => L.put(s, { en: 'one', vi: 'n', ex: 'Câu khác.', day }, 1));
+  assert.equal(tr(1), undefined); // đổi câu thì bỏ bản dịch cũ
   stop();
 });
 

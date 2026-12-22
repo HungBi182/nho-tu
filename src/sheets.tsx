@@ -1,12 +1,13 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View, type TextInput } from 'react-native';
 import { check, dayName, iso, parseDay, put, type Draft, type Word } from './logic';
+import { useDict } from './dict-file';
 import { aiError, askJson, useKeys } from './ai';
-import { checkPrompt, readCheck, sameText, type Check, type Sense } from './lookup';
+import { checkPrompt, readCheck, type Check, type Sense } from './lookup';
 import { speak } from './review';
 import { get, update } from './store';
-import { Alert, Btn, C, Card, Disc, Example, Field, IconBtn, press, st, T, Tag } from './ui';
+import { Alert, Btn, C, Card, Disc, ExampleBoth, Field, IconBtn, Link, press, st, T, Tag } from './ui';
 
 /** Cả app dùng chung một Modal: iOS không mở được Modal mới khi Modal cũ còn đang đóng. */
 export const Sheet = ({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) => (
@@ -17,14 +18,16 @@ export const Sheet = ({ visible, onClose, children }: { visible: boolean; onClos
 const label = (t: string) => <T b s={14} style={{ marginBottom: 6 }}>{t}</T>;
 
 export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () => void; onSaved: (en: string) => void }) {
-  const blank = (): Draft => ({ en: '', vi: '', ex: '', day: iso(new Date()) });
-  const [d, setD] = useState<Draft>(word ? { en: word.en, vi: word.vi, ex: word.ex, day: word.day } : blank);
+  const blank = (): Draft => ({ en: '', vi: '', ex: '', tr: '', day: iso(new Date()) });
+  const [d, setD] = useState<Draft>(word ? { en: word.en, vi: word.vi, ex: word.ex, tr: word.tr, day: word.day } : blank);
   const keys = useKeys();
   const ai = !!(keys.groq || keys.gemini);
   const [err, setErr] = useState<ReturnType<typeof check>>(null);
   const [note, setNote] = useState('');
   const [hint, setHint] = useState<{ busy?: boolean; err?: string; got?: Check } | null>(null);
-  const asked = useRef(''); // từ đã hỏi AI, để không tốn thêm lượt cho cùng một từ
+  const typed = useRef(false); // mở để sửa mà chưa đụng ô tiếng Anh thì không gợi ý
+  const mine = useRef(false); // bản dịch do người dùng gõ
+  const given = useRef(''); // câu lấy từ gợi ý, đổi nghĩa thì được thay
   const run = useRef(0);
   useEffect(() => () => void run.current++, []);
   const en = useRef<ComponentRef<typeof TextInput>>(null);
@@ -32,38 +35,56 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
   const set = (p: Partial<Draft>) => {
     // Câu AI đi theo nghĩa đã chọn: tự sửa từ hay nghĩa thì bỏ câu đó.
     const stale = d.auto && !('ex' in p) && ('en' in p || 'vi' in p);
-    setD((o) => ({ ...o, ...(stale && { ex: '', auto: false }), ...('ex' in p && { auto: false }), ...p }));
+    // Đổi câu thì bản dịch cũ không còn đúng, trừ khi người dùng tự gõ.
+    setD((o) => ({ ...o, ...(stale && { ex: '', tr: '', auto: false }), ...('ex' in p && { auto: false, ...(!mine.current && { tr: '' }) }), ...p }));
     if ('en' in p) {
+      typed.current = true;
       run.current++;
       setHint(null);
     }
     setErr(null);
     setNote('');
   };
-  /** Hỏi AI một lần khi gõ xong từ: có sai chính tả không và nghĩa nào hay dùng. */
+  // Từ điển gợi ý trong lúc gõ, không tốn lượt. AI chỉ được hỏi khi bấm nút.
+  const dict = useDict();
+  const [slow, setSlow] = useState('');
+  useEffect(() => {
+    const t = setTimeout(() => setSlow(typed.current ? d.en.trim() : ''), 250);
+    return () => clearTimeout(t);
+  }, [d.en]);
+  const book = useMemo(() => {
+    if (!dict || slow.length < 2) return { senses: [], near: [] };
+    const hits = dict.find(slow);
+    // Mỗi từ loại lấy nghĩa đầu trước, rồi mới tới các nghĩa còn lại.
+    const all = hits.flatMap((e) => e.senses.map((x, k) => ({ x, turn: e.senses.slice(0, k).filter((o) => o.pos === x.pos).length })));
+    return { senses: all.sort((a, b) => a.turn - b.turn).slice(0, 5).map((a) => a.x), near: hits.length ? [] : dict.near(slow) };
+  }, [dict, slow]);
   const look = async () => {
     const q = d.en.trim();
-    if (!ai || q.length < 2 || sameText(q, asked.current) || check(get(), { ...d, vi: 'x' }, word?.id)) return;
-    asked.current = q;
+    if (hint?.busy) return;
     const id = ++run.current;
     setHint({ busy: true });
     try {
       const got = readCheck(await askJson(checkPrompt(q)), q);
       if (id === run.current) setHint({ got });
     } catch (e) {
-      if (id !== run.current) return;
-      asked.current = '';
-      setHint({ err: `${aiError(e)} Bạn vẫn lưu từ được bình thường.` });
+      if (id === run.current) setHint({ err: `${aiError(e)} Bạn vẫn lưu từ được bình thường.` });
     }
   };
   const fix = (to: string) => {
-    asked.current = to;
+    typed.current = true;
     setD((o) => ({ ...o, en: to }));
     setErr(null);
     setHint((h) => h && { ...h, got: h.got && { ...h.got, fix: '' } });
   };
   // Câu ví dụ người dùng tự gõ thì giữ nguyên.
-  const choose = (x: Sense) => set(d.ex.trim() && !d.auto ? { vi: x.vi } : { vi: x.vi, ex: x.ex, auto: !!x.ex });
+  const choose = (x: Sense, fromAI: boolean) => {
+    if (d.ex.trim() && !d.auto && d.ex !== given.current) return set({ vi: x.vi });
+    // Ví dụ trong từ điển thường là cụm ngắn: có khoá AI thì để trống cho AI viết câu dễ nhớ hơn.
+    const use = fromAI || !ai;
+    given.current = use ? x.ex : '';
+    set({ vi: x.vi, ex: use ? x.ex : '', tr: use ? x.tr : '', auto: fromAI && !!x.ex });
+  };
   const save = (more: boolean) => {
     const e = check(get(), d, word?.id);
     setErr(e);
@@ -72,11 +93,15 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
     if (!more) return onSaved(d.en.trim());
     setNote(`Đã thêm ${d.en.trim()}`);
     run.current++;
-    asked.current = '';
+    typed.current = mine.current = false;
+    given.current = '';
     setHint(null);
     setD({ ...blank(), day: d.day });
     en.current?.focus();
   };
+
+  const fromAI = !!hint?.got?.senses.length;
+  const senses: Sense[] = hint?.got?.senses.length ? hint.got.senses : book.senses;
 
   return (
     <>
@@ -87,8 +112,14 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
       <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, paddingRight: 20, paddingBottom: 40, gap: 16 }}>
         <View>
           {label('Tiếng Anh')}
-          <Field ref={en} autoFocus value={d.en} onChangeText={(t) => set({ en: t })} accessibilityLabel="Tiếng Anh" autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => vi.current?.focus()} onBlur={() => void look()} bad={err?.field === 'en'} />
+          <Field ref={en} autoFocus value={d.en} onChangeText={(t) => set({ en: t })} accessibilityLabel="Tiếng Anh" autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => vi.current?.focus()} bad={err?.field === 'en'} />
         </View>
+        {!hint?.got && book.near.length > 0 && (
+          <Card style={{ backgroundColor: C.yellow, gap: 10 }}>
+            <T>Từ điển không có “{slow}”. Có phải bạn muốn viết:</T>
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 12 }}>{book.near.map((w) => <Btn key={w} title={w} onPress={() => fix(w)} />)}</View>
+          </Card>
+        )}
         {!!hint?.got?.fix && (
           <Card style={{ backgroundColor: C.yellow, gap: 10 }}>
             <T>Có phải bạn muốn viết <T b>{hint.got.fix}</T>?</T>
@@ -104,17 +135,18 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
           {hint?.busy && <T s={14} c={C.muted} style={{ marginTop: 10 }}>AI đang tìm nghĩa…</T>}
           {!!hint?.err && <T s={14} c={C.muted} style={{ marginTop: 10 }}>{hint.err}</T>}
           {!!hint?.got && !hint.got.senses.length && <T s={14} c={C.muted} style={{ marginTop: 10 }}>AI không nhận ra từ này. Kiểm tra lại chính tả nhé.</T>}
-          {!!hint?.got?.senses.length && (
+          {senses.length > 0 && (
             <View style={{ marginTop: 12, gap: 10 }}>
-              <T s={14} c={C.muted}>AI gợi ý, chạm để dùng</T>
-              {hint.got.senses.map((x, i) => (
-                <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: d.vi === x.vi }} onPress={() => choose(x)} style={({ pressed }) => [{ borderWidth: 2.5, borderColor: C.ink, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 2, backgroundColor: d.vi === x.vi ? C.mint : C.white }, press(pressed, 3)]}>
+              <T s={14} c={C.muted}>{fromAI ? 'AI gợi ý, chạm để dùng' : 'Từ điển, chạm để dùng'}</T>
+              {senses.map((x, i) => (
+                <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: d.vi === x.vi }} onPress={() => choose(x, fromAI)} style={({ pressed }) => [{ borderWidth: 2.5, borderColor: C.ink, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 2, backgroundColor: d.vi === x.vi ? C.mint : C.white }, press(pressed, 3)]}>
                   <T b>{x.vi}</T>
                   {!!x.ex && <T s={14} c={C.muted}>{x.ex}</T>}
                 </Pressable>
               ))}
             </View>
           )}
+          {ai && slow.length > 1 && !hint?.busy && !hint?.got && <Link title="Hỏi AI nghĩa hay dùng, tốn 1 lượt" onPress={() => void look()} />}
         </View>
         {!!err && <Alert>{err.text}</Alert>}
         {!!note && <View accessibilityLiveRegion="polite" style={{ alignSelf: 'flex-start' }}><Tag bg={C.mint} s={14} deg={-1}>{note}</Tag></View>}
@@ -122,6 +154,12 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
           {label(ai ? 'Câu ví dụ (để trống thì AI tự viết)' : 'Câu ví dụ (không bắt buộc)')}
           <Field value={d.ex} onChangeText={(t) => set({ ex: t })} accessibilityLabel="Câu ví dụ" multiline style={{ minHeight: 84, textAlignVertical: 'top' }} />
         </View>
+        {!!d.ex.trim() && (
+          <View>
+            {label(ai ? 'Dịch câu ví dụ (để trống thì AI tự dịch)' : 'Dịch câu ví dụ (không bắt buộc)')}
+            <Field value={d.tr ?? ''} onChangeText={(t) => { mine.current = !!t.trim(); set({ tr: t }); }} accessibilityLabel="Dịch câu ví dụ" multiline style={{ minHeight: 60, textAlignVertical: 'top' }} />
+          </View>
+        )}
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
           <T b s={14}>Ngày học</T>
           {Platform.OS === 'ios' ? (
@@ -150,7 +188,7 @@ export function WordSheet({ word: w, onClose, onEdit, onDelete }: { word: Word; 
           <IconBtn n="sound" label="Nghe phát âm" bg={C.mint} onPress={() => speak(w.en)} />
         </View>
         <T s={20}>{w.vi}</T>
-        {!!w.ex && <Card><Example w={w} /></Card>}
+        {!!w.ex && <Card><ExampleBoth w={w} /></Card>}
         {!!w.ex && w.auto && <T s={14} c={C.muted}>Câu do AI viết. Muốn câu khác thì bấm Sửa từ rồi xoá câu này.</T>}
         <T b s={14}>Các lần ôn gần đây</T>
         {w.h.length ? (

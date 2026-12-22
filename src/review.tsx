@@ -5,7 +5,7 @@ import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, useWin
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { answer, begin, doneCount, grade, iso, last, misses, type Grade, type Word } from './logic';
 import { get, update, useStore } from './store';
-import { Btn, C, Card, Dots, Example, hard, Head, Icon, IconBtn, T, Tag, Title, WordCard } from './ui';
+import { Btn, C, Card, Dots, Example, ExampleBoth, hard, Head, Icon, IconBtn, T, Tag, Title, WordCard } from './ui';
 
 export const speak = (en: string) => {
   void Speech.stop();
@@ -154,7 +154,7 @@ function Flash({ w, again, more, onGrade, bottom }: { w: Word; again: boolean; m
             <Animated.View style={face('-180deg', '0deg', C.yellow)}>
               <Tag style={corner}>{w.en}</Tag>
               <T b style={big(w.vi)}>{w.vi}</T>
-              {!!w.ex && <Example w={w} bg={C.white} style={{ textAlign: 'center' }} />}
+              {!!w.ex && <ExampleBoth w={w} bg={C.white} center />}
               <T s={13} style={hint}>Vuốt trái: chưa nhớ, phải: đã nhớ</T>
             </Animated.View>
           </Pressable>

@@ -3,10 +3,14 @@ import { SpaceGrotesk_700Bold } from '@expo-google-fonts/space-grotesk/700Bold';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { AppState, Pressable, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { startAI } from './src/ai';
 import { Ask, askStart } from './src/ask';
+import { loadAsked } from './src/asked';
+import { CheckIn, type Gate } from './src/checkin';
+import { iso } from './src/logic';
+import { due, getLove, loadLove } from './src/love';
 import { forgetWord, startNotifications } from './src/notify';
 import { Review } from './src/review';
 import { Home, Settings, Words, type Filter, type Nav } from './src/screens';
@@ -22,7 +26,7 @@ export default function App() {
   const [fonts, fontError] = useFonts({ SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    void load().finally(() => setReady(true));
+    void Promise.all([load(), loadLove()]).finally(() => setReady(true));
   }, []);
   if (!ready || !(fonts || fontError)) return <View style={{ flex: 1, backgroundColor: C.yellow }} />;
   return (
@@ -50,9 +54,12 @@ function Main() {
     setToast({ text, undo });
     timer.current = setTimeout(() => setToast(null), undo ? 5000 : 2500);
   }, []);
+  const [gate, setGate] = useState<Gate | null>(null);
+  const fromNote = useRef(0); // lúc vừa mở app từ một thông báo
   useEffect(
     () =>
       startNotifications((id) => {
+        fromNote.current = Date.now();
         if (!get().words.some((w) => w.id === id)) return;
         setSheet(null);
         setReview({ key: Date.now(), only: [id] });
@@ -60,7 +67,25 @@ function Main() {
     [],
   );
 
+  // Câu hỏi mỗi ngày. Chờ một nhịp để biết có phải mở từ thông báo không; nếu phải thì để dành cho lần mở sau.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>;
+    const wake = () => {
+      clearTimeout(t);
+      t = setTimeout(() => {
+        if (Date.now() - fromNote.current > 5000 && due(getLove(), iso(new Date()))) setGate((g) => g ?? 'ask');
+      }, 700);
+    };
+    wake();
+    const app = AppState.addEventListener('change', (a) => (a === 'active' ? wake() : clearTimeout(t)));
+    return () => {
+      clearTimeout(t);
+      app.remove();
+    };
+  }, []);
+
   useEffect(startAI, []);
+  useEffect(() => void loadAsked(), []);
 
   const open = (kind: Page['kind'], id?: number) => setSheet({ kind, id, key: Date.now() });
   const close = () => setSheet(null);
@@ -73,6 +98,7 @@ function Main() {
       setTab('words');
     },
     toast: say,
+    gate: setGate,
   };
   const remove = (id: number) => {
     const at = s.words.findIndex((w) => w.id === id);
@@ -122,6 +148,7 @@ function Main() {
         {page?.kind === 'add' && <AddSheet key={page.key} word={word} onClose={close} onSaved={(en) => { close(); say(word ? 'Đã lưu thay đổi' : `Đã thêm ${en}`); }} />}
         {page?.kind === 'word' && word && <WordSheet word={word} onClose={close} onEdit={() => open('add', word.id)} onDelete={() => remove(word.id)} />}
       </Sheet>
+      {gate && <CheckIn gate={gate} setGate={setGate} toast={say} />}
     </View>
   );
 }

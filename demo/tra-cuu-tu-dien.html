@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tra cứu có từ điển</title>
+<meta name="claude:search" content="Bản mẫu bấm được của màn Tra cứu trong app học tiếng Anh Nhớ Từ. Từ điển trả lời trước, không tốn lượt; muốn giải thích thêm thì bấm nút hỏi AI. Có ba mục Thoại phim, Việt sang Anh, Tra từ, kiểu neo-brutalism vàng, xanh, tím. Dictionary first, AI on demand.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--k:#111;--cream:#fff8e7;--y:#ffe600;--m:#00f5d4;--p:#ff5d8f;--v:#9b5de5;--soft:#4a4740;--top:env(safe-area-inset-top,0px);--bot:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;color:var(--k);font:600 16px/1.4 "Space Grotesk",ui-sans-serif,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+.dots{background:var(--cream) radial-gradient(var(--k) 1.1px,transparent 1.1px) 0 0/18px 18px}
+button,input,textarea{font:inherit;color:inherit}h1,h2,h3,p,ul,dl,dd{margin:0;padding:0}ul{list-style:none}b,h1,h2,h3{font-weight:700}[hidden]{display:none!important}
+button{cursor:pointer;touch-action:manipulation;padding:0;background:none;border:0;text-align:inherit}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--v);outline-offset:3px}
+svg.i{width:24px;height:24px;flex:none;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.s{font-size:14px}.soft{color:var(--soft);font-weight:500}.r{display:flex;align-items:center;gap:10px}.g{flex:1}
+/* nút, thẻ, ô nhập, nhãn */
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:8px 18px;border:2.5px solid var(--k);border-radius:14px;box-shadow:3.5px 3.5px 0 var(--k);background:#fff;font-weight:700;text-align:center;transition:transform .1s,box-shadow .1s}
+.btn:active,.press:active{transform:translate(3px,3px);box-shadow:.5px .5px 0 var(--k)}
+.w{width:100%}.y{background:var(--y)}.m{background:var(--m)}.p{background:var(--p)}.v{background:var(--v);color:#fff}
+.sq{width:46px;min-height:46px;padding:0;flex:none}
+.card{background:#fff;border:3px solid var(--k);border-radius:22px;box-shadow:6px 6px 0 var(--k);padding:16px}
+.in{display:block;width:100%;min-height:50px;padding:11px 14px;background:#fff;border:2.5px solid var(--k);border-radius:14px;box-shadow:3px 3px 0 var(--k);resize:none;outline:none}.in::placeholder{color:#6d685c;font-weight:500}.in:focus{background:#fffbd1}
+.tag{display:inline-block;flex:none;padding:3px 9px;border:2px solid var(--k);border-radius:8px;font-size:12px;line-height:1.3;font-weight:700;letter-spacing:.02em;transform:rotate(-2deg)}.tag.alt{transform:rotate(2deg)}
+/* khung máy */
+.phone{position:relative;width:100%;height:100dvh;overflow:hidden}
+.status,.bar{display:none}.side{display:none}
+@media(min-width:500px){:root{--top:46px;--bot:22px}
+.stage{min-height:100vh;display:flex;flex-wrap:wrap;gap:36px 60px;align-items:center;justify-content:center;padding:28px 24px;background:var(--p)}
+.phone{width:390px;height:clamp(660px,calc(100vh - 56px),844px);flex:none;border:4px solid var(--k);border-radius:48px;box-shadow:12px 12px 0 var(--k)}
+.status{display:flex;justify-content:space-between;position:absolute;z-index:40;inset:0 0 auto;padding:13px 28px 0;font-size:15px;font-weight:700;pointer-events:none}
+.bar{display:block;position:absolute;z-index:40;left:50%;bottom:7px;width:130px;height:5px;margin-left:-65px;border-radius:9px;background:var(--k);pointer-events:none}
+.side{display:block;width:min(380px,100%)}}
+.side h1{font-size:40px;line-height:1;letter-spacing:-.02em;margin-bottom:22px}.side h2{font-size:17px;margin-bottom:10px}
+.jump{display:grid;grid-template-columns:1fr 1fr;gap:12px}.jump .btn{justify-content:flex-start;font-size:15px;padding:8px 14px}
+/* màn */
+.scr{position:absolute;inset:0;display:flex;flex-direction:column}
+.head{padding:calc(var(--top) + 10px) 16px 16px;border-bottom:3px solid var(--k);z-index:2}
+.head h1{font-size:30px;line-height:1.05;letter-spacing:-.02em}
+.body{flex:1;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:18px 20px calc(var(--bot) + 104px) 16px;display:flex;flex-direction:column;gap:18px}.body::-webkit-scrollbar{display:none}.body>*{flex:none}
+.tabs{position:absolute;z-index:10;left:0;right:0;bottom:0;padding:11px 17px calc(var(--bot) + 11px) 14px;background:var(--cream);border-top:3px solid var(--k);display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.tabs button{height:60px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;font-weight:700;background:#fff;border:2.5px solid var(--k);border-radius:14px;box-shadow:3px 3px 0 var(--k);transition:transform .1s,box-shadow .1s}.tabs [aria-current]{background:var(--y)}
+/* hôm nay */
+.stack{position:relative;height:166px;margin:6px 0 30px}.stack div{position:absolute;inset:4px 34px 0;border:3px solid var(--k);border-radius:20px}.stack div:nth-child(1){transform:rotate(-9deg) translateX(-12px)}.stack div:nth-child(2){transform:rotate(7deg) translateX(12px)}
+.stack div:nth-child(3){background:#fff;transform:rotate(-2deg);box-shadow:5px 5px 0 var(--k);display:flex;flex-direction:column;gap:10px;align-items:center;justify-content:center;text-align:center;font-size:28px;line-height:1.1;padding:12px;letter-spacing:-.02em}
+.week{display:flex;justify-content:space-between}.week li{display:grid;gap:5px;justify-items:center;font-size:13px}.week i{width:36px;height:36px;display:grid;place-items:center;border:2.5px solid var(--k);border-radius:10px;font-style:normal;background:#fff}.week i .i{width:20px;height:20px;stroke-width:3.4}.week .now{box-shadow:2.5px 2.5px 0 var(--k)}
+.row{display:flex;width:100%;align-items:center;gap:12px;min-height:64px;padding:10px 0;border-bottom:2.5px solid var(--k)}li:last-child>.row{border-bottom:0}.row b{display:block;font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+.list{padding:2px 14px}
+.disc{flex:none;width:30px;height:30px;border:2.5px solid var(--k);border-radius:9px;display:grid;place-items:center;background:#fff}.disc.m,.week .m{background:var(--m)}.disc.p{background:var(--p)}.disc .i{width:18px;height:18px;stroke-width:3.6}
+.h{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px}.h h2,.lab{font-size:18px;background:var(--cream);border-radius:6px;padding:0 6px;margin-left:-6px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;border:2.5px solid var(--k);border-radius:14px;overflow:hidden;background:#fff;box-shadow:3px 3px 0 var(--k)}.seg button{min-height:46px;padding:4px;text-align:center;font-size:14px;font-weight:700;line-height:1.2}.seg button+button{border-left:2.5px solid var(--k)}.seg [aria-pressed=true]{background:var(--y)}.seg button:focus-visible{outline-offset:-5px}
+/* ôn thẻ */
+.prog{flex:1;height:22px;border:2.5px solid var(--k);border-radius:99px;background:#fff;overflow:hidden}.prog i{display:block;height:100%;background:var(--m);border-right:2.5px solid var(--k);transition:width .25s}
+.deck{position:relative;flex:1;margin:12px 24px 24px 18px;perspective:1400px}
+.under{position:absolute;inset:0;border:3px solid var(--k);border-radius:26px;background:var(--v);transform:rotate(3deg)}
+.drag{position:absolute;inset:0;touch-action:pan-y;user-select:none;-webkit-user-select:none;cursor:grab}
+.flip{display:block;width:100%;height:100%;transform-style:preserve-3d;transition:transform .38s cubic-bezier(.2,.8,.2,1)}.flip.on{transform:rotateY(180deg)}
+.face{position:absolute;inset:0;border:3px solid var(--k);border-radius:26px;box-shadow:7px 7px 0 var(--k);background:#fff;backface-visibility:hidden;-webkit-backface-visibility:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:64px 20px 56px;text-align:center}.face.back{background:var(--y);transform:rotateY(180deg)}
+.big{font-size:36px;line-height:1.1;letter-spacing:-.02em;font-weight:700;overflow-wrap:anywhere;text-wrap:balance}.big.lg{font-size:29px}
+.ex{font-size:18px;line-height:1.5;text-wrap:balance}mark{background:var(--y);color:inherit;border:2px solid var(--k);border-radius:6px;padding:0 5px;box-decoration-break:clone;-webkit-box-decoration-break:clone}.back mark{background:#fff}
+.tl{position:absolute;top:18px;left:18px}.hint{position:absolute;bottom:16px;left:14px;right:14px;font-size:13px}.snd{position:absolute;top:12px;right:14px}
+.stamp{position:absolute;top:84px;z-index:3;display:flex;gap:8px;align-items:center;padding:8px 14px;border:3px solid var(--k);border-radius:12px;box-shadow:3px 3px 0 var(--k);font-size:20px;font-weight:700;opacity:0;pointer-events:none}.stamp.yes{left:20px;background:var(--m);transform:rotate(-12deg)}.stamp.no{right:20px;background:var(--p);transform:rotate(12deg)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:0 22px calc(var(--bot) + 18px) 18px}.two .btn{min-height:62px;font-size:17px}
+.meter{display:flex;height:34px;border:3px solid var(--k);border-radius:12px;overflow:hidden;background:#fff}.meter i+i{border-left:3px solid var(--k)}
+/* tra cứu, sheet, toast */
+.ans{background:var(--y);font-size:24px;line-height:1.2;letter-spacing:-.01em}.ans .s{letter-spacing:0;display:block;margin-bottom:6px}
+.facts{display:grid;gap:12px}.facts dt{font-size:13px;color:var(--soft)}
+.veil{position:absolute;inset:0;z-index:20;background:rgb(17 17 17/.55);display:flex;align-items:flex-end}
+.sheet{width:100%;max-height:88%;overflow:auto;background:var(--cream);border-top:3px solid var(--k);border-radius:26px 26px 0 0;padding:16px 22px calc(var(--bot) + 24px) 18px;display:flex;flex-direction:column;gap:14px;animation:up .22s ease-out}@keyframes up{from{transform:translateY(40%)}}
+.toast{position:absolute;z-index:30;left:16px;right:19px;bottom:calc(var(--bot) + 98px);min-height:50px;padding:6px 8px 6px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--m);border:2.5px solid var(--k);border-radius:12px;box-shadow:3px 3px 0 var(--k)}.toast button{min-height:40px;padding:0 10px;font-weight:700;text-decoration:underline;text-underline-offset:3px}
+.err{background:var(--p);border:2.5px solid var(--k);border-radius:12px;padding:8px 12px;font-size:14px}
+.sw{width:62px;height:36px;border:2.5px solid var(--k);border-radius:99px;background:#fff;position:relative;flex:none}.sw::after{content:"";position:absolute;left:4px;top:4px;width:23px;height:23px;border:2.5px solid var(--k);border-radius:50%;background:#fff;transition:transform .15s}.sw[aria-checked=true]{background:var(--m)}.sw[aria-checked=true]::after{transform:translateX(26px)}
+.set{display:grid;gap:12px;padding:14px 0;border-bottom:2.5px solid var(--k)}.set:first-child{padding-top:0}.set:last-child{border:0;padding-bottom:0}
+/* màn hình khóa: thông báo là của iOS, chỉ khung nghĩa bên dưới là của app */
+.lock{background:var(--v);color:#fff;padding:calc(var(--top) + 26px) 14px calc(var(--bot) + 20px);text-align:center}.lock .t{font-size:78px;line-height:1;letter-spacing:-.04em;font-weight:700}
+.ios{color:#111;background:#f1eff4;border-radius:22px;text-align:left;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;font-weight:400}.ios .top{padding:12px 14px;display:flex;gap:10px;width:100%;align-items:center}.ios .ico{width:38px;height:38px;border-radius:9px;background:var(--y);border:2.5px solid var(--k);display:grid;place-items:center;font:700 19px "Space Grotesk",sans-serif}
+.menu{margin-top:8px;color:#111;background:#f1eff4;border-radius:14px;overflow:hidden;font:400 17px system-ui,sans-serif;width:68%}.menu button{display:block;width:100%;min-height:46px;padding:0 16px}.menu button+button{border-top:1px solid #c9c6cf}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.pages{position:relative}
+.tabs{pointer-events:none}
+.ipa{font:500 16px system-ui,sans-serif;color:var(--soft)}
+.exs{margin-top:4px;font-size:15px;font-weight:500}.exs i{font-style:normal;color:var(--soft)}
+.free{background:var(--m)}
+.askbox{background:var(--v);color:#fff;display:grid;gap:12px}.askbox .in{color:var(--k)}.askbox .btn{color:var(--k)}
+.chips{display:flex;flex-wrap:wrap;gap:9px}.chips .btn{min-height:44px;padding:4px 12px;font-size:16px}
+.fresh{font-size:14px;color:var(--soft);background:var(--cream);font-weight:500}
+.try{display:grid;gap:12px}.try .btn{justify-content:flex-start;text-align:left}
+.load{height:76px;display:grid;place-items:center;font-size:17px}
+@media(max-width:499px){.try{display:none}}
+</style>
+</head><body>
+<div class="stage">
+<main class="phone dots"><div class="status" aria-hidden="true"><span>14:01</span><span>5G</span></div>
+<div class="scr"><header class="head v"><h1>Tra cứu</h1></header><div class="body" id="body"></div>
+<nav class="tabs" id="tabs" aria-hidden="true"></nav></div>
+<div class="toast" id="toast" role="status" hidden></div><div class="bar" aria-hidden="true"></div></main>
+<aside class="side"><h1>Từ điển trước, cần mới hỏi AI</h1><h2>Thử từng trường hợp</h2><div class="try" id="try"></div>
+<p style="margin-top:22px">Nghĩa của awkward, reluctant và stubborn lấy từ Wiktionary tiếng Việt (CC BY-SA 4.0). Các từ khác và câu trả lời của AI là mẫu. Demo không gọi AI thật.</p></aside>
+</div>
+<script>{
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const P={home:'<path d="M3 11 12 3l9 8v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/>',search:'<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',cards:'<rect x="3" y="7" width="13" height="14" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v12"/>',gear:'<path d="M4 7h9M18.5 7H20M4 17h1.5M10.5 17H20"/><circle cx="16" cy="7" r="2.5"/><circle cx="8" cy="17" r="2.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M20 6 9 17l-5-5"/>',sound:'<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/>'};
+const I=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
+// Từ điển: [phiên âm, từ loại, [[nghĩa, ví dụ, dịch ví dụ]]]
+const D={
+awkward:['/ˈɔ.kwɜːd/','tính từ',[['vụng về'],['lúng túng, ngượng nghịu','to feel awkward','cảm thấy lúng túng ngượng nghịu'],['bất tiện; khó khăn, nguy hiểm','an awkward door','một cái cửa bất tiện'],['khó xử, rầy rà, rắc rối','to be in an awkward situation','ở trong một tình thế khó xử']]],
+reluctant:['/rɪ.ˈlək.tənt/','tính từ',[['miễn cưỡng, bất đắc dĩ, không sẵn lòng','a reluctant smile','một nụ cười miễn cưỡng'],['trơ trơ, chống lại, khó bảo']]],
+stubborn:['/ˈstə.bɜːn/','tính từ',[['bướng bỉnh, ương bướng, ngoan cố','as stubborn as a mule','cứng đầu cứng cổ'],['ngoan cường','stubborn struggle','cuộc đấu tranh ngoan cường'],['không lay chuyển được','facts are stubborn things','sự thật là điều không bẻ cong được']]],
+"i'm":['','viết tắt',[['tôi là, tôi đang']]],not:['/nɑt/','phó từ',[['không']]],
+buy:['/baɪ/','động từ',[['mua'],['mua chuộc, hối lộ'],['(thông tục) tin, chấp nhận là thật']]],it:['/ɪt/','đại từ',[['nó, cái đó, điều đó']]]};
+const FORM={buying:'buy'};
+const AI={
+awkward:{big:'Hay gặp nhất: ngượng, khó xử',f:[['Khi nào dùng','Khi không khí gượng gạo, chẳng ai biết nói gì. Nghĩa “vụng về” ít gặp hơn trong phim.'],['Khác embarrassed','Embarrassed là chính mình thấy xấu hổ. Awkward là cả tình huống gượng gạo.']],l:[['awkward silence','im lặng gượng gạo'],['Well, this is awkward.','Ngại thật đấy.']]},
+reluctant:{big:'Làm nhưng trong lòng không muốn',f:[['Khi nào dùng','Hay đi với “to”: reluctant to talk, reluctant to leave.'],['Khác unwilling','Unwilling là không chịu làm. Reluctant là ngần ngại, cuối cùng vẫn có thể làm.']],l:[['be reluctant to do something','ngần ngại làm gì']]},
+stubborn:{big:'Bướng, thường là chê',f:[['Khi nào dùng','Nói về người không chịu đổi ý. Với vết bẩn hay cơn ho thì là “mãi không hết”.'],['Khác determined','Determined là quyết tâm, mang ý khen.']],l:[['stubborn stain','vết bẩn khó tẩy']]},
+'read the room':{big:'Nhìn không khí mà cư xử',f:[['Khi nào dùng','Nhắc ai đó để ý tâm trạng mọi người trước khi nói hay đùa.'],['Sắc thái','Thân mật, hơi trách.']],l:[['read the room','nhìn không khí mà cư xử']]},
+line:{big:'Tôi không tin đâu.',f:[['Nghĩa đen','Tôi không mua nó.'],['Sắc thái','Nghi ngờ, hơi thách thức.'],['Vì sao nói vậy','“Buy” ở đây là tin lời giải thích của ai đó, đúng nghĩa thứ ba trong từ điển.']],l:[['not buying it','không tin lời ai nói']]},
+say:{big:'Would it be possible for me to leave early today?',f:[['Khi nào dùng','Hợp khi nói với cấp trên hoặc viết email.'],['Đừng nói','“Go home soon”. Về sớm hơn thường lệ là “early”.']],l:[['Would it be possible to…?','cho tôi xin phép … được không?']]}};
+const LINE="I'm not buying it.",SAY='Cho em xin phép về sớm hôm nay ạ';
+let mode='w',q='awkward',line=LINE,say=SAY,pick='buying',left=87,busy='',full={},got={},added={},tm;
+const norm=s=>s.trim().toLowerCase().replace(/’/g,"'").replace(/\s+/g,' ');
+const near=(a,b)=>{const d=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=d[0];d[0]=i;for(let j=1;j<=b.length;j++){const t=d[j];d[j]=Math.min(t+1,d[j-1]+1,p+(a[i-1]!==b[j-1]));p=t}}return d[b.length]};
+const plus=(en,vi)=>`<button class="btn sq ${added[en]?'m':'y'}" data-add="${esc(en)}" aria-label="${added[en]?'Đã lưu':'Lưu'} ${esc(en)}: ${esc(vi)}">${I(added[en]?'check':'plus')}</button>`;
+const entry=(w,from)=>{const[ipa,pos,ss]=D[w];return`<section class="card"><div class="r"><div class="g"><b class="big" style="font-size:28px" lang="en">${esc(w)}</b><div class="ipa">${ipa} ${pos}</div>${from!==w?`<div class="s soft">dạng gốc của “${esc(from)}”</div>`:''}</div><button class="btn sq m" data-say="${esc(w)}" aria-label="Nghe phát âm">${I('sound')}</button></div>
+<ul style="margin-top:10px;border-top:2.5px solid var(--k)">${ss.slice(0,full[w]?99:3).map(([v,e,t])=>`<li><div class="row"><span class="g"><b>${v}</b>${e?`<div class="exs"><span lang="en">${e}</span><br><i>${t}</i></div>`:''}</span>${plus(w,v)}</div></li>`).join('')}</ul>${ss.length>3&&!full[w]?`<button class="btn w" data-more="${esc(w)}" style="margin:4px 0 12px">Xem thêm ${ss.length-3} nghĩa</button>`:''}<p class="s soft">${['awkward','reluctant','stubborn'].includes(w)?'Nguồn: Wiktionary tiếng Việt':'Nghĩa mẫu trong demo'}</p></section>`};
+const askBox=(k,label,ph)=>got[k]?'':busy===k?`<section class="card askbox"><div class="load" role="status">Đang hỏi AI…</div></section>`:`<section class="card askbox">${ph?`<input class="in" id="ctx-${mode}" aria-label="Ngữ cảnh" placeholder="${ph}">`:''}<button class="btn y w" data-ask="${esc(k)}">${label}</button><span class="s">Tốn 1 lượt, hôm nay còn ${left} lượt</span></section>`;
+const answer=k=>{const a=got[k]&&AI[k];return a?`<section class="card ans"><span class="tag" style="background:#fff;margin-bottom:10px">AI trả lời</span><div ${k==='say'?'lang="en"':''}>${a.big}</div></section><section class="card"><dl class="facts">${a.f.map(([t,d])=>`<div><dt>${t}</dt><dd>${d}</dd></div>`).join('')}</dl></section><section><div class="h"><h2>Nên học</h2></div><ul class="card list">${a.l.map(([e,v])=>`<li><div class="row"><span class="g"><b lang="en">${e}</b><span class="s soft">${v}</span></span>${plus(e,v)}</div></li>`).join('')}</ul></section><p class="fresh">Câu trả lời được lưu trên máy. Tra lại từ này không tốn thêm lượt.</p>`:''};
+const free='<div><span class="tag free">Từ điển, không tốn lượt</span></div>';
+const results=()=>{
+ if(mode==='w'){const k=norm(q);if(!k)return'<p class="fresh">Gõ đến đâu, nghĩa hiện ra đến đó. Không cần mạng.</p>';
+  if(D[k])return free+entry(k,k)+askBox(k,'Hỏi AI giải thích thêm','Bạn gặp từ này ở câu nào? (có thể bỏ trống)')+answer(k);
+  const n=Object.keys(D).filter(w=>w.length>4).map(w=>[near(k,w),w]).sort((a,b)=>a[0]-b[0])[0];
+  if(n[0]<=2)return`<section class="card" style="display:grid;gap:12px"><p>Từ điển không có “${esc(q.trim())}”. Có phải bạn muốn tra từ này?</p><button class="btn y" data-word="${n[1]}">${n[1]}</button></section>`;
+  if(!AI[k])return`<section class="card"><b>Demo chỉ có vài từ mẫu</b><p class="soft">Bản trong app có khoảng 119.000 từ. Thử awkward, reluctant, stubborn hoặc read the room.</p></section>`;
+  return`<section class="card"><b>Từ điển không có cụm này</b><p class="soft">Cụm nói trong đời thường thì AI giải thích được.</p></section>`+askBox(k,'Hỏi AI nghĩa cụm này','Bạn gặp cụm này ở câu nào? (có thể bỏ trống)')+answer(k)}
+ if(mode==='l'){const ws=line.split(/\s+/).filter(Boolean);if(!ws.length)return'';const c=s=>norm(s).replace(/^[^a-z']+|[^a-z']+$/g,''),b=FORM[pick]||pick;
+  return`${free}<div class="chips" role="group" aria-label="Chạm một từ để xem nghĩa">${ws.map(w=>`<button class="btn ${c(w)===pick?'y':''}" lang="en" data-pick="${esc(c(w))}" aria-pressed="${c(w)===pick}">${esc(w)}</button>`).join('')}</div>${D[b]?entry(b,pick):'<p class="fresh">Chạm một từ trong câu để xem nghĩa.</p>'}`+(norm(line)===norm(LINE)?askBox('line','Hỏi AI nghĩa cả câu','Câu trước đó, tên phim hoặc cảnh')+answer('line'):'<section class="card"><b>Demo chỉ có một câu thoại mẫu</b><p class="soft" lang="en">I’m not buying it.</p></section>')}
+ return norm(say)===norm(SAY)?askBox('say','Viết câu tiếng Anh','Nói với ai, ở đâu, chuyện gì')+answer('say'):'<section class="card"><b>Demo chỉ có một câu mẫu</b><p class="soft">'+SAY+'</p></section>'};
+const show=()=>{$('#out').innerHTML=results()};
+const draw=()=>{$('#body').innerHTML=`<div class="seg">${[['l','Thoại phim'],['v','Việt sang Anh'],['w','Tra từ']].map(([k,t])=>`<button data-mode="${k}" aria-pressed="${k===mode}">${t}</button>`).join('')}</div>${mode==='w'?`<input class="in" id="q" aria-label="Từ cần tra" placeholder="Gõ một từ hoặc cụm tiếng Anh" autocapitalize="none" autocomplete="off" spellcheck="false" value="${esc(q)}">`:mode==='l'?`<textarea class="in" id="q" rows="2" aria-label="Câu thoại" placeholder="Dán câu thoại bạn không hiểu">${esc(line)}</textarea>`:`<textarea class="in" id="q" rows="2" aria-label="Câu tiếng Việt" placeholder="Nhập câu tiếng Việt bạn muốn nói">${esc(say)}</textarea>`}<div id="out" style="display:flex;flex-direction:column;gap:18px"></div>`;show()};
+const T=[['Tra một từ có trong từ điển',()=>{mode='w';q='awkward'}],['Gõ sai chính tả',()=>{mode='w';q='akward'}],['Cụm từ điển không có',()=>{mode='w';q='read the room'}],['Hiểu một câu thoại phim',()=>{mode='l';line=LINE;pick='buying'}],['Việt sang Anh, luôn cần AI',()=>{mode='v';say=SAY}]];
+$('#try').innerHTML=T.map(([t],i)=>`<button class="btn" data-try="${i}">${t}</button>`).join('');
+$('#tabs').innerHTML=[['home','Hôm nay'],['search','Tra cứu'],['cards','Kho từ'],['gear','Cài đặt']].map(([i,t])=>`<button tabindex="-1" ${i==='search'?'aria-current="page"':''}>${I(i)}${t}</button>`).join('');
+const toast=t=>{clearTimeout(tm);$('#toast').textContent=t;$('#toast').hidden=false;tm=setTimeout(()=>$('#toast').hidden=true,2000)};
+document.addEventListener('input',e=>{if(e.target.id!=='q')return;const v=e.target.value;if(mode==='w')q=v;else if(mode==='l'){line=v;pick=''}else say=v;show()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+ if(d.mode){mode=d.mode;draw();$('#body').scrollTop=0;$(`[data-mode=${mode}]`).focus()}
+ else if(d.try){T[d.try][1]();draw();$('#body').scrollTop=0}
+ else if(d.word){q=d.word;draw();$('#q').focus()}
+ else if('pick'in d){pick=d.pick;show();document.querySelector('[data-pick][aria-pressed=true]')?.focus()}
+ else if(d.more){full[d.more]=1;show()}
+ else if(d.add){added[d.add]=1;show();toast(`Đã thêm ${d.add} vào Kho từ`)}
+ else if(d.say){try{const u=new SpeechSynthesisUtterance(d.say);u.lang='en-US';speechSynthesis.speak(u)}catch{}}
+ else if(d.ask){const k=d.ask;busy=k;show();setTimeout(()=>{busy='';got[k]=1;left--;show();$('.ans')?.scrollIntoView({block:'center',behavior:'smooth'})},900)}});
+draw();
+}</script></body></html>

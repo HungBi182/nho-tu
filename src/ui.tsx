@@ -31,6 +31,12 @@ const paths: Record<string, ReactNode> = {
   gear: <><Path d="M4 7h9M18.5 7H20M4 17h1.5M10.5 17H20" /><Circle cx={16} cy={7} r={2.5} /><Circle cx={8} cy={17} r={2.5} /></>,
   sound: <><Path d="M11 5 6 9H3v6h3l5 4z" /><Path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" /></>,
   search: <><Circle cx={11} cy={11} r={7} /><Path d="m20 20-4-4" /></>,
+  crown: <><Path d="M4 17 2.5 7.5 8 11l4-7 4 7 5.5-3.5L20 17z" fill="#ffe600" /><Path d="M4 20.5h16" /></>,
+  broken: <><Path d="M12 20.5 4 12.5a5 5 0 0 1 8-6 5 5 0 0 1 8 6z" /><Path d="m12 6.5-2 4 4 2-2 4" /></>,
+  card: <><Rect x={3} y={5} width={18} height={14} rx={2} /><Path d="M3 10h18M7 15h3" /></>,
+  clock: <><Circle cx={12} cy={12} r={9} /><Path d="M12 7v5l3 2" /></>,
+  note: <Path d="M4 4h16v12H10l-5 4v-4H4zM8 8.5h8M8 12h5" />,
+  warn: <Path d="M12 3.5 2.5 20h19zM12 10v4M12 17v.1" />,
   bell: <Path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20h4" />,
 };
 export const Icon = ({ n, c = C.ink, s = 24, w = 2.6 }: { n: string; c?: string; s?: number; w?: number }) => (
@@ -124,6 +130,13 @@ export const Example = ({ w, bg = C.yellow, style }: { w: Word; bg?: string; sty
     </T>
   );
 };
+/** Câu ví dụ kèm bản dịch, chỉ dùng ở chỗ đã được xem nghĩa. */
+export const ExampleBoth = ({ w, bg, center }: { w: Word; bg?: string; center?: boolean }) => (
+  <View style={{ gap: 6 }}>
+    <Example w={w} bg={bg} style={center && { textAlign: 'center' }} />
+    {!!w.tr && <T s={16} style={center && { textAlign: 'center' }}>{w.tr}</T>}
+  </View>
+);
 
 export const WordRow = ({ w, onPress, end }: { w: Word; onPress?: () => void; end?: boolean }) => (
   <Pressable disabled={!onPress} onPress={onPress} style={({ pressed }) => [st.row, end && { borderBottomWidth: 0 }, pressed && { opacity: 0.55 }]}>
