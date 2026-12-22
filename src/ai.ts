@@ -95,6 +95,15 @@ export const askJson = async (prompt: string): Promise<unknown> => {
   throw err;
 };
 
+export const aiError = (e: unknown) => {
+  const s = (e as { status?: number }).status;
+  if (!keys.groq && !keys.gemini) return 'Chưa có khoá AI. Dán khoá trong Cài đặt nhé.';
+  if (s === 429) return 'Tạm hết lượt AI. Xem giờ dùng lại được trong Cài đặt.';
+  if (s === 401 || s === 403) return 'Khoá AI không còn dùng được. Dán lại khoá trong Cài đặt nhé.';
+  if (s || e instanceof SyntaxError) return 'AI chưa trả lời được. Thử lại sau một lát nhé.';
+  return 'Không kết nối được. Kiểm tra mạng rồi thử lại.';
+};
+
 /** Thử một khoá trước khi lưu. Trả về câu báo lỗi, hoặc null nếu dùng được. */
 export const testKey = async (p: Provider, key: string): Promise<string | null> => {
   try {

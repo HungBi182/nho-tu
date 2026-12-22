@@ -3,8 +3,10 @@ import { Linking, ScrollView, SectionList, View, type ViewStyle } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { byWeight, dayName, hhmm, iso, last, misses, needExample, pick, shift, slotMinutes, streak, withSamples, type Options } from './logic';
 import { setKey, testKey, useKeys, useUsage, type Provider } from './ai';
+import { backupName, fromBackup, merge, sizeOf, toBackup } from './backup';
+import { pickText, shareText } from './files';
 import { allowed, askPermission, sendTest } from './notify';
-import { update, useStore } from './store';
+import { get, update, useStore } from './store';
 import { describe } from './usage';
 import { Alert, Btn, C, Card, DayHead, Dots, Field, hard, Head, Icon, IconBtn, Link, Seg, st, T, Tag, Title, Toggle, WordCard, WordRow } from './ui';
 
@@ -289,6 +291,28 @@ export function Settings({ nav }: { nav: Nav }) {
     nav.toast('Khóa màn hình ngay, 5 giây nữa sẽ hiện');
   };
 
+  const save = async () => {
+    if (!s.words.length) return nav.toast('Chưa có từ nào để sao lưu');
+    try {
+      if (await shareText(backupName(), toBackup(get()))) nav.toast('Đã sao lưu');
+    } catch {
+      nav.toast('Không tạo được file. Thử lại nhé');
+    }
+  };
+  const restore = async () => {
+    try {
+      const raw = await pickText();
+      if (raw === null) return;
+      const file = fromBackup(raw);
+      if (!file) return nav.toast('Đây không phải file sao lưu của Nhớ Từ');
+      const { next, added } = merge(get(), file);
+      await update(() => next);
+      nav.toast(added ? `Đã khôi phục ${added} từ` : 'Mọi từ trong file đã có sẵn');
+    } catch {
+      nav.toast('Không đọc được file. Thử lại nhé');
+    }
+  };
+
   return (
     <View style={{ flex: 1 }}>
       <Dots />
@@ -331,12 +355,20 @@ export function Settings({ nav }: { nav: Nav }) {
           </Card>
         </View>
         <View>
-          <Title>AI viết câu ví dụ</Title>
+          <Title>Trợ lý AI</Title>
           <Card style={card}>
             {AI.map((a) => <KeyRow key={a.p} {...a} end={false} />)}
             <T s={14} c={C.muted} style={{ paddingVertical: 14 }}>
-              {lack ? `${lack} từ chưa có câu ví dụ. ` : ''}Chỉ cần một trong hai khoá. Từ và nghĩa sẽ được gửi tới dịch vụ đó để viết câu; khoá chỉ lưu trên máy này.
+              {lack ? `${lack} từ chưa có câu ví dụ. ` : ''}Chỉ cần một trong hai khoá. Từ bạn thêm và câu bạn hỏi sẽ được gửi tới dịch vụ đó; khoá chỉ lưu trên máy này.
             </T>
+          </Card>
+        </View>
+        <View>
+          <Title right={<Tag s={12} deg={2}>{s.words.length} từ, {sizeOf(s)}</Tag>}>Sao lưu</Title>
+          <Card style={{ gap: 12 }}>
+            <T s={14} c={C.muted}>Từ vựng chỉ nằm trên máy này, xoá app là mất. Lưu file ra iCloud Drive hoặc gửi cho chính mình để phòng khi cần. File không chứa khoá AI.</T>
+            <Btn bg={C.yellow} title="Sao lưu ra file" onPress={() => void save()} />
+            <Btn title="Khôi phục từ file" onPress={() => void restore()} />
           </Card>
         </View>
       </ScrollView>

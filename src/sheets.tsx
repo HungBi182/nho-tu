@@ -1,11 +1,12 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Modal, Platform, ScrollView, View, type TextInput } from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Modal, Platform, Pressable, ScrollView, View, type TextInput } from 'react-native';
 import { check, dayName, iso, parseDay, put, type Draft, type Word } from './logic';
-import { useKeys } from './ai';
+import { aiError, askJson, useKeys } from './ai';
+import { checkPrompt, readCheck, sameText, type Check, type Sense } from './lookup';
 import { speak } from './review';
 import { get, update } from './store';
-import { Alert, Btn, C, Card, Disc, Example, Field, IconBtn, st, T, Tag } from './ui';
+import { Alert, Btn, C, Card, Disc, Example, Field, IconBtn, press, st, T, Tag } from './ui';
 
 /** Cả app dùng chung một Modal: iOS không mở được Modal mới khi Modal cũ còn đang đóng. */
 export const Sheet = ({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) => (
@@ -22,13 +23,47 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
   const ai = !!(keys.groq || keys.gemini);
   const [err, setErr] = useState<ReturnType<typeof check>>(null);
   const [note, setNote] = useState('');
+  const [hint, setHint] = useState<{ busy?: boolean; err?: string; got?: Check } | null>(null);
+  const asked = useRef(''); // từ đã hỏi AI, để không tốn thêm lượt cho cùng một từ
+  const run = useRef(0);
+  useEffect(() => () => void run.current++, []);
   const en = useRef<ComponentRef<typeof TextInput>>(null);
   const vi = useRef<ComponentRef<typeof TextInput>>(null);
   const set = (p: Partial<Draft>) => {
-    setD({ ...d, ...p });
+    // Câu AI đi theo nghĩa đã chọn: tự sửa từ hay nghĩa thì bỏ câu đó.
+    const stale = d.auto && !('ex' in p) && ('en' in p || 'vi' in p);
+    setD((o) => ({ ...o, ...(stale && { ex: '', auto: false }), ...('ex' in p && { auto: false }), ...p }));
+    if ('en' in p) {
+      run.current++;
+      setHint(null);
+    }
     setErr(null);
     setNote('');
   };
+  /** Hỏi AI một lần khi gõ xong từ: có sai chính tả không và nghĩa nào hay dùng. */
+  const look = async () => {
+    const q = d.en.trim();
+    if (!ai || q.length < 2 || sameText(q, asked.current) || check(get(), { ...d, vi: 'x' }, word?.id)) return;
+    asked.current = q;
+    const id = ++run.current;
+    setHint({ busy: true });
+    try {
+      const got = readCheck(await askJson(checkPrompt(q)), q);
+      if (id === run.current) setHint({ got });
+    } catch (e) {
+      if (id !== run.current) return;
+      asked.current = '';
+      setHint({ err: `${aiError(e)} Bạn vẫn lưu từ được bình thường.` });
+    }
+  };
+  const fix = (to: string) => {
+    asked.current = to;
+    setD((o) => ({ ...o, en: to }));
+    setErr(null);
+    setHint((h) => h && { ...h, got: h.got && { ...h.got, fix: '' } });
+  };
+  // Câu ví dụ người dùng tự gõ thì giữ nguyên.
+  const choose = (x: Sense) => set(d.ex.trim() && !d.auto ? { vi: x.vi } : { vi: x.vi, ex: x.ex, auto: !!x.ex });
   const save = (more: boolean) => {
     const e = check(get(), d, word?.id);
     setErr(e);
@@ -36,6 +71,9 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
     void update((s) => put(s, d, word?.id));
     if (!more) return onSaved(d.en.trim());
     setNote(`Đã thêm ${d.en.trim()}`);
+    run.current++;
+    asked.current = '';
+    setHint(null);
     setD({ ...blank(), day: d.day });
     en.current?.focus();
   };
@@ -49,11 +87,34 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
       <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, paddingRight: 20, paddingBottom: 40, gap: 16 }}>
         <View>
           {label('Tiếng Anh')}
-          <Field ref={en} autoFocus value={d.en} onChangeText={(t) => set({ en: t })} accessibilityLabel="Tiếng Anh" autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => vi.current?.focus()} bad={err?.field === 'en'} />
+          <Field ref={en} autoFocus value={d.en} onChangeText={(t) => set({ en: t })} accessibilityLabel="Tiếng Anh" autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => vi.current?.focus()} onBlur={() => void look()} bad={err?.field === 'en'} />
         </View>
+        {!!hint?.got?.fix && (
+          <Card style={{ backgroundColor: C.yellow, gap: 10 }}>
+            <T>Có phải bạn muốn viết <T b>{hint.got.fix}</T>?</T>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <Btn title="Sửa lại" icon="check" onPress={() => fix(hint.got!.fix)} style={{ flex: 1 }} />
+              <Btn title="Giữ nguyên" onPress={() => setHint({ got: { ...hint.got!, fix: '' } })} style={{ flex: 1 }} />
+            </View>
+          </Card>
+        )}
         <View>
           {label('Nghĩa tiếng Việt')}
           <Field ref={vi} value={d.vi} onChangeText={(t) => set({ vi: t })} accessibilityLabel="Nghĩa tiếng Việt" autoCapitalize="none" returnKeyType="done" onSubmitEditing={() => save(false)} bad={err?.field === 'vi'} />
+          {hint?.busy && <T s={14} c={C.muted} style={{ marginTop: 10 }}>AI đang tìm nghĩa…</T>}
+          {!!hint?.err && <T s={14} c={C.muted} style={{ marginTop: 10 }}>{hint.err}</T>}
+          {!!hint?.got && !hint.got.senses.length && <T s={14} c={C.muted} style={{ marginTop: 10 }}>AI không nhận ra từ này. Kiểm tra lại chính tả nhé.</T>}
+          {!!hint?.got?.senses.length && (
+            <View style={{ marginTop: 12, gap: 10 }}>
+              <T s={14} c={C.muted}>AI gợi ý, chạm để dùng</T>
+              {hint.got.senses.map((x, i) => (
+                <Pressable key={i} accessibilityRole="button" accessibilityState={{ selected: d.vi === x.vi }} onPress={() => choose(x)} style={({ pressed }) => [{ borderWidth: 2.5, borderColor: C.ink, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 10, gap: 2, backgroundColor: d.vi === x.vi ? C.mint : C.white }, press(pressed, 3)]}>
+                  <T b>{x.vi}</T>
+                  {!!x.ex && <T s={14} c={C.muted}>{x.ex}</T>}
+                </Pressable>
+              ))}
+            </View>
+          )}
         </View>
         {!!err && <Alert>{err.text}</Alert>}
         {!!note && <View accessibilityLiveRegion="polite" style={{ alignSelf: 'flex-start' }}><Tag bg={C.mint} s={14} deg={-1}>{note}</Tag></View>}

@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { startAI } from './src/ai';
+import { Ask, askStart } from './src/ask';
 import { forgetWord, startNotifications } from './src/notify';
 import { Review } from './src/review';
 import { Home, Settings, Words, type Filter, type Nav } from './src/screens';
@@ -13,7 +14,7 @@ import { AddSheet, Sheet, WordSheet } from './src/sheets';
 import { get, load, update, useStore } from './src/store';
 import { C, hard, Icon, Link, press, T } from './src/ui';
 
-const TABS = [['home', 'Hôm nay', 'home'], ['words', 'Kho từ', 'cards'], ['settings', 'Cài đặt', 'gear']] as const;
+const TABS = [['home', 'Hôm nay', 'home'], ['ask', 'Tra cứu', 'search'], ['words', 'Kho từ', 'cards'], ['settings', 'Cài đặt', 'gear']] as const;
 type Tab = (typeof TABS)[number][0];
 type Page = { kind: 'add' | 'word'; id?: number; key: number };
 
@@ -35,6 +36,7 @@ function Main() {
   const s = useStore();
   const bottom = Math.max(useSafeAreaInsets().bottom, 12);
   const [tab, setTab] = useState<Tab>('home');
+  const [ask, setAsk] = useState(askStart);
   const [filter, setFilter] = useState<Filter>('all');
   const [sheet, setSheet] = useState<Page | null>(null);
   const lastSheet = useRef<Page>(null); // giữ nội dung trong lúc sheet trượt xuống
@@ -99,7 +101,7 @@ function Main() {
     <View style={{ flex: 1 }}>
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
-        {tab === 'home' ? <Home nav={nav} /> : tab === 'words' ? <Words nav={nav} filter={filter} setFilter={setFilter} /> : <Settings nav={nav} />}
+        {tab === 'home' ? <Home nav={nav} /> : tab === 'ask' ? <Ask state={ask} setState={setAsk} toast={say} settings={() => setTab('settings')} /> : tab === 'words' ? <Words nav={nav} filter={filter} setFilter={setFilter} /> : <Settings nav={nav} />}
         {toast && (
           <View accessibilityLiveRegion="polite" style={{ position: 'absolute', left: 16, right: 19, bottom: 12, minHeight: 52, borderRadius: 12, borderWidth: 2.5, borderColor: C.ink, backgroundColor: C.mint, boxShadow: hard(3), flexDirection: 'row', alignItems: 'center', paddingLeft: 14, paddingRight: 12, gap: 10 }}>
             <T b s={15} style={{ flex: 1, paddingVertical: 8 }}>{toast.text}</T>
@@ -107,7 +109,7 @@ function Main() {
           </View>
         )}
       </View>
-      <View style={{ flexDirection: 'row', gap: 10, paddingTop: 11, paddingLeft: 14, paddingRight: 17, paddingBottom: bottom, backgroundColor: C.cream, borderTopWidth: 3, borderColor: C.ink }}>
+      <View style={{ flexDirection: 'row', gap: 8, paddingTop: 11, paddingLeft: 14, paddingRight: 17, paddingBottom: bottom, backgroundColor: C.cream, borderTopWidth: 3, borderColor: C.ink }}>
         {TABS.map(([k, t, icon]) => (
           <Pressable key={k} accessibilityRole="tab" accessibilityState={{ selected: k === tab }} onPress={() => setTab(k)} style={({ pressed }) => [{ flex: 1, height: 60, alignItems: 'center', justifyContent: 'center', borderWidth: 2.5, borderColor: C.ink, borderRadius: 14, backgroundColor: k === tab ? C.yellow : C.white }, press(pressed, 3)]}>
             <Icon n={icon} />

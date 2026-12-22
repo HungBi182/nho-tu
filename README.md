@@ -1,6 +1,6 @@
 # Nhớ Từ
 
-App thẻ ghi nhớ tiếng Anh cho iPhone, viết bằng Expo. Dữ liệu nằm trên máy. Nếu bạn nhập khoá Groq hoặc Gemini trong Cài đặt, từ và nghĩa được gửi tới dịch vụ đó để viết câu ví dụ.
+App thẻ ghi nhớ tiếng Anh cho iPhone, viết bằng Expo. Dữ liệu nằm trên máy. Nếu bạn nhập khoá Groq hoặc Gemini trong Cài đặt, từ bạn thêm và câu bạn tra cứu được gửi tới dịch vụ đó.
 
 ## Xem nhanh trên iPhone (không cần build)
 
@@ -25,5 +25,7 @@ Apple ID miễn phí thì app hết hạn sau 7 ngày. Cài đè bằng đúng A
 - `modules/answer-log`: phần Swift ghi lần chấm trên thông báo khi app đã tắt.
 - `targets/meaning`, `plugins/with-meaning.js`: thẻ vàng khi nhấn giữ thông báo. Hai nút màu chỉ hiện khi bản cài có quyền App Group, không có thì dùng nút của iOS.
 - `src/ai.ts`: gọi Groq, dự phòng Gemini, tự viết câu ví dụ. Tên model ở đầu file.
+- `src/lookup.ts`, `src/ask.tsx`: câu hỏi gửi AI và tab Tra cứu.
+- `src/backup.ts`, `src/files.ts`: sao lưu và khôi phục bằng file.
 - `src/usage.ts`: số lượt AI còn lại, hiện trong Cài đặt.
 - `src/ui.tsx`: màu và font ở đầu file.

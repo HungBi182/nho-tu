@@ -125,7 +125,7 @@ export const grade = (s: State, id: number, g: Grade): State => ({
   words: s.words.map((w) => (w.id === id ? { ...w, h: [...w.h, g].slice(-50) } : w)),
 });
 
-export type Draft = { en: string; vi: string; ex: string; day: string };
+export type Draft = { en: string; vi: string; ex: string; day: string; auto?: boolean }; // auto: câu ví dụ do AI viết
 /** Trả về câu báo lỗi, hoặc null nếu lưu được. */
 export const check = (s: State, d: Draft, editing?: number): { field: 'en' | 'vi'; text: string } | null => {
   const en = d.en.trim().toLowerCase();
@@ -138,12 +138,13 @@ export const put = (s: State, d: Draft, editing?: number): State => {
   const v = { en: d.en.trim(), vi: d.vi.trim(), ex: d.ex.trim(), day: d.day };
   // Câu AI viết theo từ và nghĩa cũ: đổi từ hay nghĩa thì bỏ câu đó để AI viết lại. Câu người dùng tự gõ thì giữ.
   const edited = (w: Word): Word => {
+    if (d.auto && v.ex !== w.ex) return { ...w, ...v, auto: true };
     if (!w.auto || v.ex !== w.ex) return { ...w, ...v, auto: false };
     return v.en === w.en && v.vi === w.vi ? { ...w, ...v } : { ...w, ...v, ex: '', auto: false };
   };
   return editing
     ? { ...s, words: s.words.map((w) => (w.id === editing ? edited(w) : w)) }
-    : { ...s, n: s.n + 1, words: [{ id: s.n, h: [], ...v }, ...s.words] };
+    : { ...s, n: s.n + 1, words: [{ id: s.n, h: [], ...v, ...(d.auto && v.ex && { auto: true }) }, ...s.words] };
 };
 
 // ---------- Câu ví dụ ----------
