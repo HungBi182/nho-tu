@@ -2,7 +2,7 @@
   "expo": {
     "name": "NhoTu",
     "slug": "nho-tu",
-    "version": "1.0.2",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
@@ -27,7 +27,8 @@
           "enableRemoteNotifications": false
         }
       ],
-      "./plugins/with-meaning"
+      "./plugins/with-meaning",
+      "expo-secure-store"
     ],
     "platforms": [
       "ios",

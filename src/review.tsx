@@ -5,7 +5,7 @@ import { Animated, Easing, PanResponder, Platform, Pressable, ScrollView, useWin
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { answer, begin, doneCount, grade, iso, last, misses, type Grade, type Word } from './logic';
 import { get, update, useStore } from './store';
-import { Btn, C, Disc, IconBtn, st, T, WordRow } from './ui';
+import { Btn, C, Card, Dots, Example, hard, Head, Icon, IconBtn, T, Tag, Title, WordCard } from './ui';
 
 export const speak = (en: string) => {
   void Speech.stop();
@@ -42,36 +42,33 @@ export function Review({ only, close }: { only?: number[]; close: () => void }) 
     const bad = s.words.filter((v) => x.first[v.id] === 0);
     const ok = ids.length - bad.length;
     return (
-      <View style={{ flex: 1, backgroundColor: C.primary, paddingTop: inset.top }}>
-        <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 24 }}>
-          <T b c={C.white} style={st.h1}>{bad.length ? `Nhớ ngay ${ok} trên ${ids.length} từ` : `Nhớ hết cả ${ids.length} từ`}</T>
-          <T c={C.white} style={{ marginTop: 8 }}>{bad.length ? 'Các từ quên sẽ hiện nhiều hơn trên màn hình khóa.' : 'Các từ này sẽ hiện thưa dần để nhường chỗ cho từ khác.'}</T>
-          <View style={{ flexDirection: 'row', gap: 4, height: 22, marginTop: 24, marginBottom: 10 }}>
-            {ok > 0 && <View style={{ flex: ok, borderRadius: 8, backgroundColor: '#8ff0a8' }} />}
-            {bad.length > 0 && <View style={{ flex: bad.length, borderRadius: 8, backgroundColor: '#ffb3bf' }} />}
-          </View>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <T b c={C.white}>{ok} đã nhớ</T>
-            <T b c={C.white}>{bad.length} chưa nhớ</T>
-          </View>
+      <View style={{ flex: 1 }}>
+        <Dots />
+        <Head bg={bad.length ? C.yellow : C.mint} top={inset.top + 8}>
+          <T b accessibilityRole="header" style={{ fontSize: 34, lineHeight: 42, letterSpacing: -0.8 }}>{bad.length ? `Nhớ ngay ${ok} trên ${ids.length} từ` : `Nhớ hết cả ${ids.length} từ`}</T>
+        </Head>
+        <ScrollView contentContainerStyle={{ padding: 16, paddingRight: 20, gap: 22, paddingBottom: 24 }} showsVerticalScrollIndicator={false}>
+          <Card style={{ gap: 12 }}>
+            <View style={{ flexDirection: 'row', height: 34, borderWidth: 3, borderColor: C.ink, borderRadius: 12, overflow: 'hidden' }}>
+              {ok > 0 && <View style={{ flex: ok, backgroundColor: C.mint }} />}
+              {bad.length > 0 && <View style={{ flex: bad.length, backgroundColor: C.pink, borderLeftWidth: ok ? 3 : 0, borderColor: C.ink }} />}
+            </View>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <T b>{ok} đã nhớ</T>
+              <T b>{bad.length} chưa nhớ</T>
+            </View>
+            <T c={C.muted}>{bad.length ? 'Các từ quên sẽ hiện nhiều hơn trên màn hình khóa.' : 'Các từ này sẽ hiện thưa dần để nhường chỗ cho từ khác.'}</T>
+          </Card>
           {bad.length > 0 && (
-            <View style={{ marginTop: 24, backgroundColor: C.white, borderRadius: 20, paddingHorizontal: 16, paddingTop: 14, paddingBottom: 6 }}>
-              <T b s={17}>Cần gặp lại</T>
-              {bad.map((v, i) => <WordRow key={v.id} w={v} end={i === bad.length - 1} />)}
+            <View>
+              <Title>Cần gặp lại</Title>
+              <WordCard words={bad} />
             </View>
           )}
         </ScrollView>
-        <View style={{ padding: 16, paddingBottom: inset.bottom + 16, gap: 12 }}>
-          {bad.length > 0 ? (
-            <>
-              <Btn kind="white" title={`Ôn lại ${bad.length} từ chưa nhớ`} onPress={() => setX(begin(pool(bad.map((v) => v.id)), bad.length))} />
-              <Pressable accessibilityRole="button" onPress={close} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <T b c={C.white}>Về Hôm nay</T>
-              </Pressable>
-            </>
-          ) : (
-            <Btn kind="white" title="Về Hôm nay" onPress={close} />
-          )}
+        <View style={{ paddingLeft: 16, paddingRight: 20, paddingTop: 8, paddingBottom: inset.bottom + 16, gap: 14 }}>
+          {bad.length > 0 && <Btn bg={C.pink} title={`Ôn lại ${bad.length} từ chưa nhớ`} onPress={() => setX(begin(pool(bad.map((v) => v.id)), bad.length))} />}
+          <Btn bg={bad.length ? C.white : C.yellow} title="Về Hôm nay" onPress={close} />
         </View>
       </View>
     );
@@ -79,21 +76,22 @@ export function Review({ only, close }: { only?: number[]; close: () => void }) 
 
   const ok = doneCount(x);
   return (
-    <View style={{ flex: 1, backgroundColor: C.primary, paddingTop: inset.top }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingRight: 16, paddingLeft: 6, paddingVertical: 6 }}>
-        <IconBtn n="x" label="Thoát" c={C.white} onPress={close} />
-        <View accessibilityRole="progressbar" style={{ flex: 1, height: 12, borderRadius: 9, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' }}>
-          <View style={{ width: `${(ok / x.total) * 100}%`, height: 12, borderRadius: 9, backgroundColor: C.white }} />
+    <View style={{ flex: 1, paddingTop: inset.top }}>
+      <Dots />
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingRight: 16, paddingLeft: 14, paddingVertical: 8 }}>
+        <IconBtn n="x" label="Thoát" onPress={close} />
+        <View accessibilityRole="progressbar" style={{ flex: 1, height: 22, borderRadius: 11, borderWidth: 2.5, borderColor: C.ink, backgroundColor: C.white, overflow: 'hidden' }}>
+          <View style={{ width: `${(ok / x.total) * 100}%`, height: '100%', backgroundColor: C.mint, borderRightWidth: ok ? 2.5 : 0, borderColor: C.ink }} />
         </View>
-        <T b c={C.white}>{ok}/{x.total}</T>
+        <Tag bg={C.yellow} s={15}>{ok}/{x.total}</Tag>
       </View>
       {/* key đổi sau mỗi lần chấm để thẻ luôn bắt đầu từ mặt trước, kể cả khi vẫn là từ cũ */}
-      <Card key={`${w.id}-${w.h.length}-${x.queue.length}`} w={w} again={w.id in x.first} onGrade={onGrade} bottom={inset.bottom} />
+      <Flash key={`${w.id}-${w.h.length}-${x.queue.length}`} w={w} again={w.id in x.first} more={x.queue.length > 1} onGrade={onGrade} bottom={inset.bottom} />
     </View>
   );
 }
 
-function Card({ w, again, onGrade, bottom }: { w: Word; again: boolean; onGrade: (g: Grade) => void; bottom: number }) {
+function Flash({ w, again, more, onGrade, bottom }: { w: Word; again: boolean; more: boolean; onGrade: (g: Grade) => void; bottom: number }) {
   const width = useWindowDimensions().width;
   const [open, setOpen] = useState(false);
   const spin = useRef(new Animated.Value(0)).current;
@@ -114,52 +112,60 @@ function Card({ w, again, onGrade, bottom }: { w: Word; again: boolean; onGrade:
   const pan = useMemo(() => {
     const back = () => Animated.spring(dx, { toValue: 0, useNativeDriver: native }).start();
     return PanResponder.create({
-      onMoveShouldSetPanResponder: (_, g) => open && !busy.current && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy),
+      onMoveShouldSetPanResponder: (_, g) => !busy.current && Math.abs(g.dx) > 10 && Math.abs(g.dx) > Math.abs(g.dy),
       onPanResponderMove: (_, g) => dx.setValue(g.dx),
       onPanResponderRelease: (_, g) => (Math.abs(g.dx) > 90 ? leaveRef.current(g.dx > 0 ? 1 : 0) : back()),
       onPanResponderTerminate: back,
     });
-  }, [open, dx]);
+  }, [dx]);
 
   const face = (from: string, to: string, bg: string) => ({
-    position: 'absolute' as const, top: 0, bottom: 0, left: 0, right: 0, borderRadius: 28, backgroundColor: bg,
-    alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 22, paddingVertical: 56, gap: 12,
+    position: 'absolute' as const, top: 0, bottom: 0, left: 0, right: 0, borderRadius: 26, borderWidth: 3, borderColor: C.ink, backgroundColor: bg, boxShadow: hard(7),
+    alignItems: 'center' as const, justifyContent: 'center' as const, paddingHorizontal: 20, paddingVertical: 64, gap: 18,
     backfaceVisibility: 'hidden' as const,
     transform: [{ perspective: 1400 }, { rotateY: spin.interpolate({ inputRange: [0, 1], outputRange: [from, to] }) }],
   });
-  const corner = { position: 'absolute' as const, top: 18, left: 20, right: 64 };
-  const hint = { position: 'absolute' as const, bottom: 18 };
-  const size = (t: string) => (t.length > 40 ? 26 : t.length > 16 ? 30 : 40);
+  const corner = { position: 'absolute' as const, top: 18, left: 18, maxWidth: '68%' as const };
+  const hint = { position: 'absolute' as const, bottom: 16, left: 12, right: 12, textAlign: 'center' as const };
+  const stamp = (g: Grade) => (
+    <Animated.View style={{ position: 'absolute', top: 84, [g ? 'left' : 'right']: 20, flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: g ? C.mint : C.pink, borderWidth: 3, borderColor: C.ink, borderRadius: 12, paddingVertical: 8, paddingHorizontal: 14, boxShadow: hard(3), pointerEvents: 'none', transform: [{ rotate: g ? '-12deg' : '12deg' }], opacity: dx.interpolate({ inputRange: g ? [15, 85] : [-85, -15], outputRange: g ? [0, 1] : [1, 0], extrapolate: 'clamp' }) }}>
+      <Icon n={g ? 'check' : 'x'} w={3.4} />
+      <T b s={20}>{g ? 'Đã nhớ' : 'Chưa nhớ'}</T>
+    </Animated.View>
+  );
+  const big = (t: string) => {
+    const s = t.length > 40 ? 25 : t.length > 16 ? 29 : 36;
+    return { fontSize: s, lineHeight: s * 1.24, letterSpacing: -0.6, textAlign: 'center' as const };
+  };
+  const forgot = again || last(w) === 0;
 
   return (
     <>
-      <Animated.View {...pan.panHandlers} style={{ flex: 1, marginHorizontal: 20, marginTop: 14, marginBottom: 18, transform: [{ translateX: dx }, { rotate: dx.interpolate({ inputRange: [-width, width], outputRange: ['-14deg', '14deg'] }) }] }}>
-        <Pressable accessibilityRole="button" accessibilityLabel={open ? w.vi : w.en} accessibilityHint="Lật thẻ" onPress={() => !busy.current && setOpen(!open)} style={{ flex: 1 }}>
-          <Animated.View style={face('0deg', '180deg', C.white)}>
-            <T b s={14} c={again || last(w) === 0 ? C.bad : C.muted} style={corner}>{again ? 'Gặp lại' : !w.h.length ? 'Từ mới' : last(w) === 0 ? `Quên ${misses(w)} lần` : 'Ôn lại'}</T>
-            <T b s={size(w.en)} style={{ textAlign: 'center' }}>{w.en}</T>
-            <T s={14} c={C.muted} style={hint}>Chạm để lật</T>
-          </Animated.View>
-          <Animated.View style={face('-180deg', '0deg', '#eaf0ff')}>
-            <T b s={14} c={C.muted} style={corner} numberOfLines={1}>{w.en}</T>
-            <T b s={size(w.vi)} style={{ textAlign: 'center' }}>{w.vi}</T>
-            {!!w.ex && <T c="#4b5168" style={{ textAlign: 'center' }}>{w.ex}</T>}
-            <T s={14} c={C.muted} style={hint}>Vuốt trái: chưa nhớ, phải: đã nhớ</T>
-          </Animated.View>
-        </Pressable>
-        <IconBtn n="sound" label="Nghe phát âm" c={C.primary} onPress={() => speak(w.en)} style={{ position: 'absolute', right: 10, top: 8 }} />
-      </Animated.View>
-      <View style={{ flexDirection: 'row', gap: 12, paddingHorizontal: 20, paddingBottom: bottom + 16 }}>
-        {open ? (
-          ([0, 1] as const).map((g) => (
-            <Pressable key={g} accessibilityRole="button" onPress={() => leave(g)} style={({ pressed }) => ({ flex: 1, minHeight: 64, borderRadius: 20, backgroundColor: C.white, flexDirection: 'row', gap: 10, alignItems: 'center', justifyContent: 'center', opacity: pressed ? 0.85 : 1 })}>
-              <Disc g={g} s={32} />
-              <T b s={17} c={g ? C.ok : C.bad}>{g ? 'Đã nhớ' : 'Chưa nhớ'}</T>
-            </Pressable>
-          ))
-        ) : (
-          <Btn kind="white" title="Xem nghĩa" onPress={() => setOpen(true)} style={{ flex: 1, minHeight: 64 }} />
-        )}
+      <View style={{ flex: 1, marginLeft: 18, marginRight: 24, marginTop: 10, marginBottom: 24 }}>
+        {more && <View style={{ position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, borderWidth: 3, borderColor: C.ink, borderRadius: 26, backgroundColor: C.purple, transform: [{ rotate: '3deg' }] }} />}
+        <Animated.View {...pan.panHandlers} style={{ flex: 1, transform: [{ translateX: dx }, { rotate: dx.interpolate({ inputRange: [-width, width], outputRange: ['-16deg', '16deg'] }) }] }}>
+          <Pressable accessibilityRole="button" accessibilityLabel={open ? w.vi : w.en} accessibilityHint="Lật thẻ" accessibilityActions={[{ name: 'yes', label: 'Đã nhớ' }, { name: 'no', label: 'Chưa nhớ' }]} onAccessibilityAction={(e) => leave(e.nativeEvent.actionName === 'yes' ? 1 : 0)} onPress={() => !busy.current && setOpen(!open)} style={{ flex: 1 }}>
+            <Animated.View style={face('0deg', '180deg', C.white)}>
+              <Tag bg={forgot ? C.pink : C.purple} style={corner}>{again ? 'Gặp lại' : !w.h.length ? 'Từ mới' : forgot ? `Quên ${misses(w)} lần` : 'Ôn lại'}</Tag>
+              <T b style={big(w.en)}>{w.en}</T>
+              {!!w.ex && <Example w={w} style={{ textAlign: 'center' }} />}
+              <T s={13} style={hint}>Chạm để lật, hoặc vuốt luôn</T>
+            </Animated.View>
+            <Animated.View style={face('-180deg', '0deg', C.yellow)}>
+              <Tag style={corner}>{w.en}</Tag>
+              <T b style={big(w.vi)}>{w.vi}</T>
+              {!!w.ex && <Example w={w} bg={C.white} style={{ textAlign: 'center' }} />}
+              <T s={13} style={hint}>Vuốt trái: chưa nhớ, phải: đã nhớ</T>
+            </Animated.View>
+          </Pressable>
+          <IconBtn n="sound" label="Nghe phát âm" bg={C.mint} onPress={() => speak(w.en)} style={{ position: 'absolute', right: 14, top: 12 }} />
+          {stamp(1)}
+          {stamp(0)}
+        </Animated.View>
+      </View>
+      <View style={{ flexDirection: 'row', gap: 14, paddingLeft: 18, paddingRight: 22, paddingBottom: bottom + 16 }}>
+        <Btn big bg={C.pink} icon="x" title="Chưa nhớ" onPress={() => leave(0)} style={{ flex: 1, paddingHorizontal: 8 }} />
+        <Btn big bg={C.mint} icon="check" title="Đã nhớ" onPress={() => leave(1)} style={{ flex: 1, paddingHorizontal: 8 }} />
       </View>
     </>
   );

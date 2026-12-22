@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Linking, Pressable, ScrollView, SectionList, Switch, TextInput, View } from 'react-native';
+import { Linking, ScrollView, SectionList, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { byWeight, dayName, hhmm, iso, last, misses, pick, shift, slotMinutes, streak, withSamples, type Options } from './logic';
+import { byWeight, dayName, hhmm, iso, last, misses, needExample, pick, shift, slotMinutes, streak, withSamples, type Options } from './logic';
+import { setKey, testKey, useKeys, type Provider } from './ai';
 import { allowed, askPermission, sendTest } from './notify';
 import { update, useStore } from './store';
-import { Btn, C, DayHead, Icon, IconBtn, Seg, st, T, WordRow } from './ui';
+import { Alert, Btn, C, Card, DayHead, Dots, Field, hard, Head, Icon, IconBtn, Link, Seg, st, T, Tag, Title, Toggle, WordCard, WordRow } from './ui';
 
 export type Nav = {
   add: () => void;
@@ -13,7 +14,9 @@ export type Nav = {
   hard: () => void;
   toast: (text: string, undo?: () => void) => void;
 };
-const TAB_SPACE = 110;
+// Lề phải rộng hơn vì bóng cứng đổ sang phải.
+const page: ViewStyle = { paddingTop: 20, paddingLeft: 16, paddingRight: 20, paddingBottom: 32, gap: 24 };
+const item: ViewStyle = { paddingVertical: 14, borderBottomWidth: 2.5, borderColor: C.ink, gap: 12 };
 const DOW = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
 
 /** Xin quyền rồi bật nhắc. Đã từ chối trước đó thì iOS không hỏi lại, phải mở Cài đặt của máy. */
@@ -33,95 +36,86 @@ export function Home({ nav }: { nav: Nav }) {
   const today = iso(new Date());
   const done = s.days.includes(today);
   const added = s.words.filter((w) => w.day === today);
-  const hard = s.words.filter((w) => last(w) === 0).sort(byWeight);
+  const hardest = s.words.filter((w) => last(w) === 0).sort(byWeight);
   const lead = [...s.words].sort(byWeight)[0];
   const n = Math.min(s.opt.size, s.words.length);
   const days = streak(s.days);
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.primary, paddingTop: top }}>
-      <ScrollView style={{ backgroundColor: C.white }} contentContainerStyle={{ paddingBottom: TAB_SPACE }} showsVerticalScrollIndicator={false} bounces={false}>
-        <View style={{ backgroundColor: C.primary, padding: 16, paddingTop: 12, paddingBottom: 56 }}>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 36 }}>
-            <T c={C.white}>{dayName(today)}, {new Date().getDate()}/{new Date().getMonth() + 1}</T>
-            {days > 0 && (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, backgroundColor: C.white, borderRadius: 99, paddingHorizontal: 12, minHeight: 36 }}>
-                <Icon n="flame" c="#d35400" s={18} />
-                <T b s={14}>{days} ngày liền</T>
-              </View>
-            )}
-          </View>
-          <T b c={C.white} style={[st.h1, { marginTop: 10 }]}>{!n ? 'Thêm từ đầu tiên nhé' : done ? 'Hôm nay ôn xong rồi' : `${n} từ đang chờ bạn`}</T>
-          {lead ? (
-            <>
-              <View accessibilityElementsHidden style={{ height: 172, marginTop: 22, marginBottom: 24, alignItems: 'center' }}>
-                {([['#8fa5ff', '-11deg', -22], ['#c3cfff', '7deg', 20], [C.white, '-2deg', 0]] as const).map(([bg, rotate, x], i) => (
-                  <View key={i} style={{ position: 'absolute', top: 8, width: 226, height: 150, borderRadius: 20, padding: 14, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', transform: [{ translateX: x }, { rotate }] }}>
-                    {i === 2 && (
-                      <>
-                        <T b s={26} style={{ textAlign: 'center' }} numberOfLines={3} adjustsFontSizeToFit>{lead.en}</T>
-                        {misses(lead) > 0 && <T b s={13} c={C.bad} style={{ marginTop: 6 }}>Quên {misses(lead)} lần</T>}
-                      </>
-                    )}
-                  </View>
-                ))}
-              </View>
-              <Btn kind="white" title={done ? 'Ôn thêm một lượt' : 'Bắt đầu ôn'} onPress={nav.start} />
-            </>
-          ) : (
-            <View style={{ gap: 12, marginTop: 20 }}>
-              <Btn kind="white" title="Thêm từ" onPress={nav.add} />
-              <Pressable accessibilityRole="button" onPress={() => void update((x) => withSamples(x))} style={{ minHeight: 44, alignItems: 'center', justifyContent: 'center' }}>
-                <T b c={C.white}>Dùng thử với 5 từ mẫu</T>
-              </Pressable>
-            </View>
-          )}
+    <View style={{ flex: 1 }}>
+      <Dots />
+      <Head bg={C.yellow} top={top}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 50 }}>
+          <T style={{ flex: 1 }}>{dayName(today)}, {new Date().getDate()}/{new Date().getMonth() + 1}</T>
+          {days > 0 && <Tag bg={C.purple} s={14}>{days} ngày liền</Tag>}
+          <IconBtn n="plus" label="Thêm từ mới" onPress={nav.add} />
         </View>
+        <T b accessibilityRole="header" style={[st.h1, { marginTop: 4 }]}>{!n ? 'Thêm từ đầu tiên nhé' : done ? 'Hôm nay ôn xong rồi' : `${n} từ đang chờ bạn`}</T>
+      </Head>
+      <ScrollView contentContainerStyle={page} showsVerticalScrollIndicator={false}>
+        {lead ? (
+          <View>
+            <View accessibilityElementsHidden style={{ height: 172, marginBottom: 24, marginHorizontal: 34 }}>
+              {([[C.mint, '-9deg', -10], [C.pink, '7deg', 10], [C.white, '-2deg', 0]] as const).map(([bg, rotate, x], i) => (
+                <View key={i} style={{ position: 'absolute', top: 6, bottom: 0, left: 0, right: 0, borderWidth: 3, borderColor: C.ink, borderRadius: 20, padding: 14, gap: 10, backgroundColor: bg, alignItems: 'center', justifyContent: 'center', transform: [{ translateX: x }, { rotate }], boxShadow: i === 2 ? hard(5) : undefined }}>
+                  {i === 2 && (
+                    <>
+                      <T b s={28} style={{ textAlign: 'center' }} numberOfLines={3} adjustsFontSizeToFit>{lead.en}</T>
+                      {misses(lead) > 0 && <Tag bg={C.pink} deg={0}>Quên {misses(lead)} lần</Tag>}
+                    </>
+                  )}
+                </View>
+              ))}
+            </View>
+            <Btn big bg={C.yellow} title={done ? 'Ôn thêm một lượt' : 'Bắt đầu ôn'} onPress={nav.start} />
+          </View>
+        ) : (
+          <Card style={{ gap: 14 }}>
+            <T>Nhập từ và nghĩa, app sẽ nhắc bạn cả ngày trên màn hình khóa.</T>
+            <Btn bg={C.yellow} title="Thêm từ" onPress={nav.add} />
+            <Btn title="Dùng thử với 5 từ mẫu" onPress={() => void update((x) => withSamples(x))} />
+          </Card>
+        )}
 
-        <View style={{ backgroundColor: C.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, marginTop: -28, padding: 16, paddingTop: 20 }}>
-          <View accessibilityLabel="Bảy ngày gần đây" style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 20 }}>
+        <Card>
+          <View accessibilityLabel="Bảy ngày gần đây" style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             {[6, 5, 4, 3, 2, 1, 0].map((i) => {
               const d = shift(new Date(), -i);
               const ok = s.days.includes(iso(d));
               return (
-                <View key={i} style={{ alignItems: 'center', gap: 4 }}>
-                  <T s={13} c={C.muted}>{DOW[d.getDay()]}</T>
-                  <View style={{ width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: ok ? C.primary : C.bg, borderWidth: i ? 0 : 2, borderColor: C.primary }}>
-                    {ok ? <Icon n="check" c={C.white} s={18} w={3.2} /> : <T b s={13} c={C.muted}>{d.getDate()}</T>}
+                <View key={i} style={{ alignItems: 'center', gap: 5 }}>
+                  <T s={13}>{DOW[d.getDay()]}</T>
+                  <View style={{ width: 36, height: 36, borderRadius: 10, borderWidth: 2.5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center', backgroundColor: ok ? C.mint : C.white, boxShadow: i ? undefined : hard(2.5) }}>
+                    {ok ? <Icon n="check" s={20} w={3.4} /> : <T s={13}>{d.getDate()}</T>}
                   </View>
                 </View>
               );
             })}
           </View>
+        </Card>
 
-          {s.words.length > 0 && !s.opt.on && (
-            <View style={{ backgroundColor: C.primaryLight, borderRadius: 20, padding: 16, marginBottom: 16, gap: 12 }}>
-              <View style={{ flexDirection: 'row', gap: 12 }}>
-                <Icon n="bell" c={C.primary} />
-                <T style={{ flex: 1 }}>Nhắc {s.opt.per} lần mỗi ngày trên màn hình khóa, ưu tiên từ hay quên.</T>
-              </View>
-              <Btn title="Bật nhắc từ" onPress={() => void turnOn(nav)} />
+        {s.words.length > 0 && !s.opt.on && (
+          <Card style={{ gap: 14 }}>
+            <View style={{ flexDirection: 'row', gap: 12 }}>
+              <Icon n="bell" />
+              <T style={{ flex: 1 }}>Nhắc {s.opt.per} lần mỗi ngày trên màn hình khóa, ưu tiên từ hay quên.</T>
             </View>
-          )}
+            <Btn bg={C.mint} title="Bật nhắc từ" onPress={() => void turnOn(nav)} />
+          </Card>
+        )}
 
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44 }}>
-            <T b s={20}>Thêm hôm nay</T>
-            {added.length > 0 && <T c={C.muted}>{added.length} từ</T>}
+        {hardest.length > 0 && (
+          <View>
+            <Title right={hardest.length > 3 ? <Link title={`Xem cả ${hardest.length} từ`} onPress={nav.hard} style={{ backgroundColor: C.cream }} /> : undefined}>Hay quên nhất</Title>
+            <WordCard words={hardest.slice(0, 3)} onPress={nav.word} />
           </View>
-          {added.length ? added.map((w, i) => <WordRow key={w.id} w={w} end={i === added.length - 1} onPress={() => nav.word(w.id)} />) : <T c={C.muted}>Chưa có từ nào. Bấm nút + để thêm.</T>}
-
-          {hard.length > 0 && (
-            <>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', minHeight: 44, marginTop: 16 }}>
-                <T b s={20}>Hay quên nhất</T>
-                <Pressable accessibilityRole="button" onPress={nav.hard} style={{ minHeight: 44, justifyContent: 'center' }}>
-                  <T b c={C.primary}>Xem cả {hard.length} từ</T>
-                </Pressable>
-              </View>
-              {hard.slice(0, 3).map((w, i) => <WordRow key={w.id} w={w} end={i === Math.min(3, hard.length) - 1} onPress={() => nav.word(w.id)} />)}
-            </>
-          )}
-        </View>
+        )}
+        {s.words.length > 0 && (
+          <View>
+            <Title right={added.length > 0 ? <Tag s={12} deg={2}>{added.length} từ</Tag> : undefined}>Thêm hôm nay</Title>
+            {added.length ? <WordCard words={added} onPress={nav.word} /> : <Card><T>Chưa có từ nào. Bấm nút + ở trên để thêm.</T></Card>}
+          </View>
+        )}
       </ScrollView>
     </View>
   );
@@ -143,17 +137,19 @@ export function Words({ nav, filter, setFilter }: { nav: Nav; filter: Filter; se
       : filter === 'no' && s.words.length
         ? ['Bạn đã nhớ hết rồi', 'Thêm từ mới để học tiếp.']
         : ['Kho còn trống', 'Thêm từ đầu tiên để bắt đầu.'];
+  // Mỗi dòng tự vẽ phần khung thẻ của mình để danh sách dài vẫn cuộn mượt; chồng lên nhau 1px để không hở.
+  const side = { backgroundColor: C.white, borderColor: C.ink, borderLeftWidth: 3, borderRightWidth: 3, paddingHorizontal: 14, boxShadow: `6px 0px 0px ${C.ink}` };
 
   return (
-    <View style={{ flex: 1, backgroundColor: C.white, paddingTop: top, paddingHorizontal: 16 }}>
-      <T b style={[st.h1, { marginTop: 12 }]}>Kho từ</T>
-      <View style={{ marginTop: 12 }}>
-        <TextInput value={q} onChangeText={setQ} accessibilityLabel="Tìm từ" placeholder="Tìm tiếng Anh hoặc tiếng Việt" placeholderTextColor="#74798e" returnKeyType="search" autoCapitalize="none" autoCorrect={false} clearButtonMode="while-editing" style={[st.field, { paddingLeft: 46 }]} />
-        <View style={{ position: 'absolute', left: 14, top: 14, pointerEvents: 'none' }}><Icon n="search" c={C.muted} /></View>
-      </View>
-      <View style={{ marginTop: 12 }}>
-        <Seg value={filter} onChange={setFilter} items={[['all', `Tất cả ${s.words.length}`], ['no', `Chưa nhớ ${is('no').length}`], ['yes', `Đã nhớ ${is('yes').length}`]]} />
-      </View>
+    <View style={{ flex: 1 }}>
+      <Dots />
+      <Head bg={C.mint} top={top}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', minHeight: 50 }}>
+          <T b accessibilityRole="header" style={[st.h1, { flex: 1 }]}>Kho từ</T>
+          <IconBtn n="plus" label="Thêm từ mới" bg={C.yellow} onPress={nav.add} />
+        </View>
+        <Field value={q} onChangeText={setQ} accessibilityLabel="Tìm từ" placeholder="Tìm tiếng Anh hoặc tiếng Việt" returnKeyType="search" autoCapitalize="none" autoCorrect={false} clearButtonMode="while-editing" style={{ marginTop: 10, marginRight: 3 }} />
+      </Head>
       <SectionList
         sections={sections}
         keyExtractor={(w) => String(w.id)}
@@ -161,15 +157,25 @@ export function Words({ nav, filter, setFilter }: { nav: Nav; filter: Filter; se
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{ paddingBottom: TAB_SPACE }}
-        renderSectionHeader={({ section }) => <DayHead day={section.day} n={section.data.length} />}
-        renderItem={({ item, index, section }) => <WordRow w={item} end={index === section.data.length - 1} onPress={() => nav.word(item.id)} />}
+        contentContainerStyle={[page, { gap: 0 }]}
+        ListHeaderComponent={<Seg value={filter} onChange={setFilter} items={[['all', `Tất cả ${s.words.length}`], ['no', `Chưa nhớ ${is('no').length}`], ['yes', `Đã nhớ ${is('yes').length}`]]} />}
+        renderSectionHeader={({ section }) => <View style={{ paddingTop: 20 }}><DayHead day={section.day} n={section.data.length} /></View>}
+        renderItem={({ item, index, section }) => {
+          const first = !index;
+          const end = index === section.data.length - 1;
+          return (
+            <View style={[side, !first && { marginTop: -1, paddingTop: 1 }, first && { borderTopWidth: 3, borderTopLeftRadius: 22, borderTopRightRadius: 22, boxShadow: `6px 6px 0px ${C.ink}` }, end && { borderBottomWidth: 3, borderBottomLeftRadius: 22, borderBottomRightRadius: 22, boxShadow: hard(6) }]}>
+              {!first && <View style={{ height: 2.5, backgroundColor: C.ink }} />}
+              <WordRow w={item} end onPress={() => nav.word(item.id)} />
+            </View>
+          );
+        }}
         ListEmptyComponent={
-          <View style={{ alignItems: 'center', paddingTop: 56, paddingHorizontal: 24, gap: 6 }}>
+          <Card style={{ marginTop: 20, gap: 8 }}>
             <T b s={20}>{title}</T>
-            <T c={C.muted} style={{ textAlign: 'center' }}>{sub}</T>
-            {(filter !== 'yes' || !!key) && <Btn title="Thêm từ" onPress={nav.add} style={{ marginTop: 14, alignSelf: 'stretch' }} />}
-          </View>
+            <T c={C.muted}>{sub}</T>
+            {(filter !== 'yes' || !!key) && <Btn bg={C.yellow} title="Thêm từ" onPress={nav.add} style={{ marginTop: 8 }} />}
+          </Card>
         }
       />
     </View>
@@ -177,24 +183,73 @@ export function Words({ nav, filter, setFilter }: { nav: Nav; filter: Filter; se
 }
 
 const Step = ({ label, v, lo, hi, set }: { label: string; v: number; lo: number; hi: number; set: (n: number) => void }) => (
-  <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 12, borderBottomWidth: 1, borderColor: C.line }}>
+  <View style={[item, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }]}>
     <T>{label}</T>
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-      <IconBtn n="minus" label={`${label}, sớm hơn`} bg={C.bg} disabled={v <= lo} onPress={() => set(v - 1)} />
-      <T b style={{ width: 60, textAlign: 'center' }}>{v}:00</T>
-      <IconBtn n="plus" label={`${label}, muộn hơn`} bg={C.bg} disabled={v >= hi} onPress={() => set(v + 1)} />
+      <IconBtn n="minus" label={`${label}, sớm hơn`} disabled={v <= lo} onPress={() => set(v - 1)} />
+      <T b style={{ width: 68, textAlign: 'center' }}>{v}:00</T>
+      <IconBtn n="plus" label={`${label}, muộn hơn`} disabled={v >= hi} onPress={() => set(v + 1)} />
     </View>
   </View>
 );
+
+const AI: { p: Provider; name: string; note: string; url: string }[] = [
+  { p: 'groq', name: 'Groq', note: 'Dùng trước', url: 'https://console.groq.com/keys' },
+  { p: 'gemini', name: 'Google Gemini', note: 'Dự phòng khi Groq hết lượt', url: 'https://aistudio.google.com/apikey' },
+];
+function KeyRow({ p, name, note, url, end }: (typeof AI)[number] & { end: boolean }) {
+  const saved = useKeys()[p];
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    const key = text.trim();
+    if (!key || busy) return;
+    setBusy(true);
+    setMsg('');
+    const bad = await testKey(p, key);
+    if (!bad) {
+      try {
+        await setKey(p, key);
+        setText('');
+      } catch {
+        setMsg('Không lưu được vào máy. Thử lại nhé.');
+      }
+    } else setMsg(bad);
+    setBusy(false);
+  };
+  return (
+    <View style={{ paddingVertical: 14, borderBottomWidth: end ? 0 : 2.5, borderColor: C.ink, gap: 8 }}>
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <T b>{name}</T>
+          <T s={14} c={C.muted}>{note}</T>
+        </View>
+        {saved ? <Tag bg={C.mint}>Đã kết nối</Tag> : null}
+      </View>
+      {saved ? (
+        <Link title="Gỡ khoá" onPress={() => void setKey(p, '').catch(() => setMsg('Không gỡ được. Thử lại nhé.'))} />
+      ) : (
+        <>
+          <Field value={text} onChangeText={setText} placeholder="Dán khoá API vào đây" accessibilityLabel={`Khoá API ${name}`} secureTextEntry autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={() => void save()} />
+          {!!text.trim() && <Btn bg={C.yellow} title={busy ? 'Đang thử…' : 'Lưu khoá'} onPress={() => void save()} style={{ marginTop: 6 }} />}
+          <Link title="Lấy khoá miễn phí" onPress={() => void Linking.openURL(url)} />
+        </>
+      )}
+      {!!msg && <Alert>{msg}</Alert>}
+    </View>
+  );
+}
 
 export function Settings({ nav }: { nav: Nav }) {
   const s = useStore();
   const o = s.opt;
   const top = useSafeAreaInsets().top;
   const set = (p: Partial<Options>) => void update((x) => ({ ...x, opt: { ...x.opt, ...p } }));
-  const card = { backgroundColor: C.white, borderRadius: 20, paddingHorizontal: 16, marginBottom: 20 };
-  const item = { paddingVertical: 14, borderBottomWidth: 1, borderColor: C.line, gap: 10 };
   const m = slotMinutes(o);
+  const lack = needExample(s.words).length;
+  const card = { paddingVertical: 2 };
+  const end = { borderBottomWidth: 0 };
   const test = async () => {
     const w = pick(s.words);
     if (!w) return nav.toast('Thêm một từ trước đã');
@@ -204,40 +259,56 @@ export function Settings({ nav }: { nav: Nav }) {
   };
 
   return (
-    <ScrollView style={{ flex: 1, backgroundColor: C.bg }} contentContainerStyle={{ paddingTop: top + 12, paddingHorizontal: 16, paddingBottom: TAB_SPACE }}>
-      <T b style={st.h1}>Cài đặt</T>
-      <T b s={14} c={C.muted} style={{ margin: 16, marginBottom: 8 }}>Thông báo màn hình khóa</T>
-      <View style={card}>
-        <View style={[item, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, !o.on && { borderBottomWidth: 0 }]}>
-          <T>Nhắc từ trong ngày</T>
-          <Switch accessibilityLabel="Nhắc từ trong ngày" value={o.on} onValueChange={(v) => (v ? void turnOn(nav) : set({ on: false }))} trackColor={{ true: C.primary }} />
+    <View style={{ flex: 1 }}>
+      <Dots />
+      <Head bg={C.white} top={top}>
+        <T b accessibilityRole="header" style={st.h1}>Cài đặt</T>
+      </Head>
+      <ScrollView contentContainerStyle={page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+        <View>
+          <Title>Màn hình khóa</Title>
+          <Card style={card}>
+            <View style={[item, { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }, !o.on && end]}>
+              <T>Nhắc từ trong ngày</T>
+              <Toggle label="Nhắc từ trong ngày" value={o.on} onChange={(v) => (v ? void turnOn(nav) : set({ on: false }))} />
+            </View>
+            {o.on && (
+              <>
+                <View style={item}>
+                  <T>Số lần mỗi ngày</T>
+                  <Seg value={o.per} onChange={(per) => set({ per })} items={[[6, '6'], [10, '10'], [15, '15'], [20, '20'], [30, '30']]} />
+                  <T s={14} c={C.muted}>Khoảng {m[1] - m[0]} phút một lần: {hhmm(m[0])}, {hhmm(m[1])}, {hhmm(m[2])}… {hhmm(m.at(-1)!)}</T>
+                </View>
+                <Step label="Từ" v={o.from} lo={5} hi={o.to - 2} set={(from) => set({ from })} />
+                <Step label="Đến" v={o.to} lo={o.from + 2} hi={23} set={(to) => set({ to })} />
+                <View style={[item, end]}>
+                  <T>Nội dung hiện ra</T>
+                  <Seg value={o.vi} onChange={(vi) => set({ vi })} items={[[false, 'Chỉ tiếng Anh'], [true, 'Kèm nghĩa']]} />
+                </View>
+              </>
+            )}
+          </Card>
+          <Btn title="Gửi thử một thông báo" onPress={() => void test()} style={{ marginTop: 20 }} />
         </View>
-        {o.on && (
-          <>
-            <View style={item}>
-              <T>Số lần mỗi ngày</T>
-              <Seg value={o.per} onChange={(per) => set({ per })} items={[[6, '6'], [10, '10'], [15, '15'], [20, '20'], [30, '30']]} />
+        <View>
+          <Title>Ôn trong app</Title>
+          <Card style={card}>
+            <View style={[item, end]}>
+              <T>Số thẻ mỗi lượt</T>
+              <Seg value={o.size} onChange={(size) => set({ size })} items={[[5, '5'], [10, '10'], [20, '20'], [30, '30']]} />
             </View>
-            <Step label="Từ" v={o.from} lo={5} hi={o.to - 2} set={(from) => set({ from })} />
-            <Step label="Đến" v={o.to} lo={o.from + 2} hi={23} set={(to) => set({ to })} />
-            <View style={item}>
-              <T s={14} c={C.muted}>Khoảng {m[1] - m[0]} phút một lần: {hhmm(m[0])}, {hhmm(m[1])}, {hhmm(m[2])}… {hhmm(m.at(-1)!)}</T>
-            </View>
-            <View style={[item, { borderBottomWidth: 0 }]}>
-              <T>Nội dung hiện ra</T>
-              <Seg value={o.vi} onChange={(vi) => set({ vi })} items={[[false, 'Chỉ tiếng Anh'], [true, 'Kèm nghĩa']]} />
-            </View>
-          </>
-        )}
-      </View>
-      <Btn kind="plain" title="Gửi thử một thông báo" onPress={() => void test()} />
-      <T b s={14} c={C.muted} style={{ margin: 16, marginTop: 24, marginBottom: 8 }}>Ôn trong app</T>
-      <View style={card}>
-        <View style={[item, { borderBottomWidth: 0 }]}>
-          <T>Số thẻ mỗi lượt</T>
-          <Seg value={o.size} onChange={(size) => set({ size })} items={[[5, '5'], [10, '10'], [20, '20'], [30, '30']]} />
+          </Card>
         </View>
-      </View>
-    </ScrollView>
+        <View>
+          <Title>AI viết câu ví dụ</Title>
+          <Card style={card}>
+            {AI.map((a) => <KeyRow key={a.p} {...a} end={false} />)}
+            <T s={14} c={C.muted} style={{ paddingVertical: 14 }}>
+              {lack ? `${lack} từ chưa có câu ví dụ. ` : ''}Chỉ cần một trong hai khoá. Từ và nghĩa sẽ được gửi tới dịch vụ đó để viết câu; khoá chỉ lưu trên máy này.
+            </T>
+          </Card>
+        </View>
+      </ScrollView>
+    </View>
   );
 }

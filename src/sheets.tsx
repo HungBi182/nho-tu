@@ -1,27 +1,25 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Modal, Platform, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Modal, Platform, ScrollView, View, type TextInput } from 'react-native';
 import { check, dayName, iso, parseDay, put, type Draft, type Word } from './logic';
+import { useKeys } from './ai';
 import { speak } from './review';
 import { get, update } from './store';
-import { Btn, C, Disc, IconBtn, st, T } from './ui';
+import { Alert, Btn, C, Card, Disc, Example, Field, IconBtn, st, T, Tag } from './ui';
 
 /** Cả app dùng chung một Modal: iOS không mở được Modal mới khi Modal cũ còn đang đóng. */
 export const Sheet = ({ visible, onClose, children }: { visible: boolean; onClose: () => void; children: ReactNode }) => (
   <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-    <View style={{ flex: 1, backgroundColor: C.white }}>{children}</View>
+    <View style={{ flex: 1, backgroundColor: C.cream }}>{children}</View>
   </Modal>
-);
-const Link = ({ title, onPress, right }: { title: string; onPress: () => void; right?: boolean }) => (
-  <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, minWidth: 72, paddingHorizontal: 16, justifyContent: 'center', alignItems: right ? 'flex-end' : 'flex-start' }}>
-    <T b c={C.primary}>{title}</T>
-  </Pressable>
 );
 const label = (t: string) => <T b s={14} style={{ marginBottom: 6 }}>{t}</T>;
 
 export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () => void; onSaved: (en: string) => void }) {
   const blank = (): Draft => ({ en: '', vi: '', ex: '', day: iso(new Date()) });
   const [d, setD] = useState<Draft>(word ? { en: word.en, vi: word.vi, ex: word.ex, day: word.day } : blank);
+  const keys = useKeys();
+  const ai = !!(keys.groq || keys.gemini);
   const [err, setErr] = useState<ReturnType<typeof check>>(null);
   const [note, setNote] = useState('');
   const en = useRef<ComponentRef<typeof TextInput>>(null);
@@ -44,25 +42,24 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
 
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: 8 }}>
-        <Link title="Huỷ" onPress={onClose} />
-        <T b s={17}>{word ? 'Sửa từ' : 'Từ mới'}</T>
-        <Link right title="Lưu" onPress={() => save(false)} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 20, paddingTop: 16, paddingBottom: 8 }}>
+        <T b accessibilityRole="header" style={{ fontSize: 26, lineHeight: 34 }}>{word ? 'Sửa từ' : 'Từ mới'}</T>
+        <IconBtn n="x" label="Đóng" onPress={onClose} />
       </View>
-      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }}>
+      <ScrollView keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets contentContainerStyle={{ padding: 16, paddingRight: 20, paddingBottom: 40, gap: 16 }}>
         <View>
           {label('Tiếng Anh')}
-          <TextInput ref={en} autoFocus value={d.en} onChangeText={(t) => set({ en: t })} accessibilityLabel="Tiếng Anh" autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => vi.current?.focus()} style={[st.field, err?.field === 'en' && { borderColor: C.bad }]} />
+          <Field ref={en} autoFocus value={d.en} onChangeText={(t) => set({ en: t })} accessibilityLabel="Tiếng Anh" autoCapitalize="none" autoCorrect={false} spellCheck={false} returnKeyType="next" submitBehavior="submit" onSubmitEditing={() => vi.current?.focus()} bad={err?.field === 'en'} />
         </View>
         <View>
           {label('Nghĩa tiếng Việt')}
-          <TextInput ref={vi} value={d.vi} onChangeText={(t) => set({ vi: t })} accessibilityLabel="Nghĩa tiếng Việt" autoCapitalize="none" returnKeyType="done" onSubmitEditing={() => save(false)} style={[st.field, err?.field === 'vi' && { borderColor: C.bad }]} />
+          <Field ref={vi} value={d.vi} onChangeText={(t) => set({ vi: t })} accessibilityLabel="Nghĩa tiếng Việt" autoCapitalize="none" returnKeyType="done" onSubmitEditing={() => save(false)} bad={err?.field === 'vi'} />
         </View>
-        {!!err && <T b s={14} c={C.bad} accessibilityLiveRegion="polite">{err.text}</T>}
-        {!!note && <T b s={14} c={C.ok} accessibilityLiveRegion="polite">{note}</T>}
+        {!!err && <Alert>{err.text}</Alert>}
+        {!!note && <View accessibilityLiveRegion="polite" style={{ alignSelf: 'flex-start' }}><Tag bg={C.mint} s={14} deg={-1}>{note}</Tag></View>}
         <View>
-          {label('Câu ví dụ (không bắt buộc)')}
-          <TextInput value={d.ex} onChangeText={(t) => set({ ex: t })} accessibilityLabel="Câu ví dụ" multiline style={[st.field, { minHeight: 80, textAlignVertical: 'top' }]} />
+          {label(ai ? 'Câu ví dụ (để trống thì AI tự viết)' : 'Câu ví dụ (không bắt buộc)')}
+          <Field value={d.ex} onChangeText={(t) => set({ ex: t })} accessibilityLabel="Câu ví dụ" multiline style={{ minHeight: 84, textAlignVertical: 'top' }} />
         </View>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 44 }}>
           <T b s={14}>Ngày học</T>
@@ -72,7 +69,8 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
             <T>{dayName(d.day)}</T>
           )}
         </View>
-        {!word && <Btn kind="plain" title="Lưu và thêm từ nữa" onPress={() => save(true)} />}
+        <Btn bg={C.yellow} title={word ? 'Lưu thay đổi' : 'Lưu từ'} onPress={() => save(false)} />
+        {!word && <Btn title="Lưu và thêm từ nữa" onPress={() => save(true)} />}
       </ScrollView>
     </>
   );
@@ -81,25 +79,26 @@ export function AddSheet({ word, onClose, onSaved }: { word?: Word; onClose: () 
 export function WordSheet({ word: w, onClose, onEdit, onDelete }: { word: Word; onClose: () => void; onEdit: () => void; onDelete: () => void }) {
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', padding: 8, paddingLeft: 16 }}>
-        <T c={C.muted}>Thêm {dayName(w.day).toLowerCase()}</T>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingLeft: 16, paddingRight: 20, paddingTop: 16, paddingBottom: 4 }}>
+        <Tag bg={C.purple}>Thêm {dayName(w.day).toLowerCase()}</Tag>
         <IconBtn n="x" label="Đóng" onPress={onClose} />
       </View>
-      <ScrollView contentContainerStyle={{ padding: 16, paddingBottom: 40, gap: 14 }}>
+      <ScrollView contentContainerStyle={{ padding: 16, paddingRight: 20, paddingBottom: 40, gap: 16 }}>
         <View style={{ flexDirection: 'row', gap: 12, justifyContent: 'space-between' }}>
           <T b style={[st.h1, { flex: 1 }]}>{w.en}</T>
-          <IconBtn n="sound" label="Nghe phát âm" c={C.primary} bg={C.primaryLight} onPress={() => speak(w.en)} />
+          <IconBtn n="sound" label="Nghe phát âm" bg={C.mint} onPress={() => speak(w.en)} />
         </View>
         <T s={20}>{w.vi}</T>
-        {!!w.ex && <T c={C.muted}>{w.ex}</T>}
+        {!!w.ex && <Card><Example w={w} /></Card>}
+        {!!w.ex && w.auto && <T s={14} c={C.muted}>Câu do AI viết. Muốn câu khác thì bấm Sửa từ rồi xoá câu này.</T>}
         <T b s={14}>Các lần ôn gần đây</T>
         {w.h.length ? (
           <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>{w.h.slice(-8).map((g, i) => <Disc key={i} g={g} />)}</View>
         ) : (
           <T c={C.muted}>Chưa ôn lần nào.</T>
         )}
-        <Btn kind="plain" title="Sửa từ" onPress={onEdit} />
-        <Btn kind="danger" title="Xoá từ" onPress={onDelete} />
+        <Btn title="Sửa từ" onPress={onEdit} />
+        <Btn bg={C.pink} title="Xoá từ" onPress={onDelete} />
       </ScrollView>
     </>
   );

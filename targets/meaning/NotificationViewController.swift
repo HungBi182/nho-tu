@@ -13,8 +13,15 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
     super.viewDidLoad()
     word.font = .systemFont(ofSize: 28, weight: .heavy)
     meaning.font = .systemFont(ofSize: 21, weight: .semibold)
-    example.font = .systemFont(ofSize: 16)
-    example.textColor = .secondaryLabel
+    example.font = .systemFont(ofSize: 17, weight: .medium)
+
+    // Neo-Brutalism Pop: nền vàng, chữ đen, kể cả khi máy đang ở chế độ tối.
+    let ink = UIColor(red: 0x11 / 255, green: 0x11 / 255, blue: 0x11 / 255, alpha: 1)
+    view.backgroundColor = UIColor(red: 1, green: 0xe6 / 255, blue: 0, alpha: 1)
+    let line = UIView()
+    line.backgroundColor = ink
+    line.translatesAutoresizingMaskIntoConstraints = false
+    view.addSubview(line)
 
     let stack = UIStackView(arrangedSubviews: [word, meaning, example])
     stack.axis = .vertical
@@ -22,9 +29,14 @@ final class NotificationViewController: UIViewController, UNNotificationContentE
     stack.translatesAutoresizingMaskIntoConstraints = false
     for label in [word, meaning, example] {
       label.numberOfLines = 0
+      label.textColor = ink
     }
     view.addSubview(stack)
     NSLayoutConstraint.activate([
+      line.topAnchor.constraint(equalTo: view.topAnchor),
+      line.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+      line.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+      line.heightAnchor.constraint(equalToConstant: 3),
       stack.topAnchor.constraint(equalTo: view.topAnchor, constant: 16),
       stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 16),
       stack.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -16),

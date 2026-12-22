@@ -7,6 +7,7 @@ export type Word = {
   vi: string;
   ex: string;
   day: string; // yyyy-mm-dd theo giờ trên máy
+  auto?: boolean; // câu ví dụ do AI viết
   h: Grade[]; // lịch sử chấm, cũ trước mới sau
 };
 export type Options = {
@@ -135,9 +136,37 @@ export const check = (s: State, d: Draft, editing?: number): { field: 'en' | 'vi
 };
 export const put = (s: State, d: Draft, editing?: number): State => {
   const v = { en: d.en.trim(), vi: d.vi.trim(), ex: d.ex.trim(), day: d.day };
+  // Câu AI viết theo từ và nghĩa cũ: đổi từ hay nghĩa thì bỏ câu đó để AI viết lại. Câu người dùng tự gõ thì giữ.
+  const edited = (w: Word): Word => {
+    if (!w.auto || v.ex !== w.ex) return { ...w, ...v, auto: false };
+    return v.en === w.en && v.vi === w.vi ? { ...w, ...v } : { ...w, ...v, ex: '', auto: false };
+  };
   return editing
-    ? { ...s, words: s.words.map((w) => (w.id === editing ? { ...w, ...v } : w)) }
+    ? { ...s, words: s.words.map((w) => (w.id === editing ? edited(w) : w)) }
     : { ...s, n: s.n + 1, words: [{ id: s.n, h: [], ...v }, ...s.words] };
+};
+
+// ---------- Câu ví dụ ----------
+export const needExample = (words: Word[]) => words.filter((w) => !w.ex.trim());
+/** Ghép câu AI trả về vào kho. Từ đã bị sửa, xoá hay tự thêm câu trong lúc chờ thì bỏ qua. */
+export const fillExamples = (s: State, asked: Word[], reply: unknown): State => {
+  const items = (reply as { items?: unknown } | null)?.items;
+  const got = new Map<number, string>();
+  for (const x of Array.isArray(items) ? items : [])
+    if (typeof x?.ex === 'string' && x.ex.trim() && x.ex.length <= 200) got.set(Number(x.id), x.ex.trim());
+  const same = (w: Word) => asked.some((a) => a.id === w.id && a.en === w.en && a.vi === w.vi);
+  return { ...s, words: s.words.map((w) => (got.has(w.id) && !w.ex.trim() && same(w) ? { ...w, ex: got.get(w.id)!, auto: true } : w)) };
+};
+/** Cắt câu thành [trước, từ đang học, sau] để tô đậm. Nhận cả dạng chia thường gặp; không thấy thì trả về cả câu ở phần đầu. */
+export const splitExample = (ex: string, en: string): [string, string, string] => {
+  const words = en.trim().replace(/^to\s+/i, '').replace(/’/g, "'").split(/\s+/).map((t) => {
+    if (/^(something|someone|somebody|sth|sb|one's|someone's)$/i.test(t)) return "\\S+(?:\\s+\\S+){0,2}?";
+    const safe = (t.length > 4 ? t.replace(/[ey]$/i, '') : t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const twice = /[a-z]$/i.test(safe) ? safe.slice(-1) + '?' : ''; // stop, stopped
+    return `${safe}(?:${twice}(?:e|y|e?s|e?d|ies|ied|ing|'s))?(?!\\w)`;
+  });
+  const m = new RegExp(`(?<![\\w])${words.join('\\s+')}`, 'i').exec(ex.replace(/’/g, "'"));
+  return m ? [ex.slice(0, m.index), ex.slice(m.index, m.index + m[0].length), ex.slice(m.index + m[0].length)] : [ex, '', ''];
 };
 
 // ---------- Một lượt ôn ----------
