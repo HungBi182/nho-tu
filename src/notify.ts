@@ -1,7 +1,7 @@
 import { requireOptionalNativeModule } from 'expo';
 import * as N from 'expo-notifications';
 import { AppState, Platform } from 'react-native';
-import { grade, last, MAX_SLOTS, misses, schedule, type Grade, type Word } from './logic';
+import { grade, last, MAX_SLOTS, misses, schedule, splitExample, type Grade, type Word } from './logic';
 import { get, subscribe, update } from './store';
 
 // Có trong bản cài bằng .ipa. Trong Expo Go thì không có, khi đó JavaScript tự xử lý (chỉ chạy khi app chưa tắt hẳn).
@@ -10,14 +10,16 @@ const supported = Platform.OS === 'ios';
 
 const content = (w: Word): N.NotificationContentInput => {
   const n = misses(w);
-  const front = get().opt.vi ? w.vi : last(w) === 0 ? `Bạn đã quên từ này ${n} lần. Nhấn giữ để xem nghĩa.` : 'Còn nhớ nghĩa không? Nhấn giữ để xem.';
+  const [pre, hit] = splitExample(w.ex ?? '', w.en);
+  // Câu ví dụ là gợi ý. Chưa có câu thì dùng lời nhắc.
+  const front = get().opt.vi ? w.vi : w.ex ? w.ex : last(w) === 0 ? `Bạn đã quên từ này ${n} lần. Nhấn giữ để xem nghĩa.` : 'Còn nhớ nghĩa không? Nhấn giữ để xem.';
   const frontCategory = get().opt.vi ? 'graded' : 'word';
   return {
     title: w.en,
     body: front,
     sound: 'default',
     categoryIdentifier: frontCategory,
-    data: { wordId: w.id, front, back: w.vi, ex: w.ex, frontCategory },
+    data: { wordId: w.id, front, back: w.vi, ex: w.ex, at: pre.length, len: hit.length, frontCategory },
   };
 };
 

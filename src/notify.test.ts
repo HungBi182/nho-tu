@@ -40,6 +40,12 @@ test('thông báo', async () => {
   assert.deepEqual(L.revive(disk.get('nho-tu-v1')!).words.find((x: any) => x.id === 1).h, [0, 0]);
   assert.equal(sched.size, 57); assert.ok(sched.has('again-1'));
   assert.equal(typeof sched.get('slot-0').content.data.wordId, 'number');
+  // câu ví dụ là gợi ý trên thông báo, kèm vị trí từ để khung nhấn giữ đóng khung
+  for (const { content: c } of [...sched.values()].filter((x) => x.content?.data.ex)) {
+    assert.equal(c.body, c.data.ex);
+    assert.ok(c.data.len > 0 && c.data.at + c.data.len <= c.data.ex.length, c.title);
+  }
+  assert.ok([...sched.values()].some((x) => x.content?.data.ex));
   // chấm khi app đang mở: phần native đã ghi, JS chỉ đọc, không cộng hai lần
   log = [{ id: 2, g: 1 }];
   respond({ actionIdentifier: 'remember', notification: { date: 2, request: { identifier: 'slot-1', content: { data: { wordId: 2 } } } } });

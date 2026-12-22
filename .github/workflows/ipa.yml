@@ -34,6 +34,18 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" | tee xcodebuild.log | grep -E "error:|warning: unre|BUILD" || true
           grep -q 'BUILD SUCCEEDED' xcodebuild.log
           otool -L build/Build/Products/Release-iphoneos/NhoTu.app/PlugIns/NhoTuMeaning.appex/NhoTuMeaning | grep UserNotificationsUI
+      # Ký tạm (không cần chứng chỉ) chỉ để ghi quyền App Group vào file, cho Sideloadly biết mà xin khi ký lại.
+      - name: Entitlements
+        run: |
+          APP=build/Build/Products/Release-iphoneos/NhoTu.app
+          EXT=$APP/PlugIns/NhoTuMeaning.appex
+          ls "$EXT"
+          test -f "$EXT/SpaceGrotesk_700Bold.ttf"
+          if [ -d "$APP/Frameworks" ]; then find "$APP/Frameworks" -maxdepth 1 -mindepth 1 -exec codesign -f -s - {} \;; fi
+          codesign -f -s - --entitlements ios/NhoTuMeaning/NhoTuMeaning.entitlements "$EXT"
+          codesign -f -s - --entitlements ios/NhoTu/NhoTu.entitlements "$APP"
+          codesign -d --entitlements - --xml "$EXT" | grep group.com.nhotu.flashcards
+          codesign -d --entitlements - --xml "$APP" | grep group.com.nhotu.flashcards
       - name: Pack
         run: |
           mkdir Payload

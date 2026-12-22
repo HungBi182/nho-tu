@@ -14,7 +14,7 @@ public final class AnswerLog: NotificationDelegate {
 
   public func didReceive(_ response: UNNotificationResponse, completionHandler: @escaping () -> Void) -> Bool {
     let old = response.notification.request.content
-    guard let wordId = (old.userInfo["wordId"] as? NSNumber)?.intValue,
+    guard let wordId = AnswerBox.wordId(old),
       let content = old.mutableCopy() as? UNMutableNotificationContent else {
       return false
     }
@@ -22,19 +22,16 @@ public final class AnswerLog: NotificationDelegate {
     switch response.actionIdentifier {
     case "remember":
       append(wordId: wordId, grade: 1)
-      // Đã nhớ thì bỏ lần nhắc lại đang chờ của chính từ này.
-      UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: ["again-\(wordId)"])
+      AnswerBox.remind(id: wordId, grade: 1, title: old.title, info: old.userInfo)
     case "forget":
       append(wordId: wordId, grade: 0)
-      content.body = old.userInfo["front"] as? String ?? ""
-      content.categoryIdentifier = old.userInfo["frontCategory"] as? String ?? "word"
-      add(id: "again-\(wordId)", content: content, after: 30 * 60)
+      AnswerBox.remind(id: wordId, grade: 0, title: old.title, info: old.userInfo)
     case "peek":
       // Thay thông báo vừa bấm bằng bản có nghĩa, vẫn còn hai nút chấm.
       content.body = old.userInfo["back"] as? String ?? ""
       content.categoryIdentifier = "graded"
       content.sound = nil
-      add(id: "peek-\(wordId)", content: content, after: nil)
+      UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "peek-\(wordId)", content: content, trigger: nil))
     default:
       break
     }
@@ -42,15 +39,20 @@ public final class AnswerLog: NotificationDelegate {
     return false
   }
 
-  private func add(id: String, content: UNNotificationContent, after seconds: TimeInterval?) {
-    let trigger = seconds.map { UNTimeIntervalNotificationTrigger(timeInterval: $0, repeats: false) }
-    UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: id, content: content, trigger: trigger))
-  }
-
   private func append(wordId: Int, grade: Int) {
     var list = read()
     list.append(["id": wordId, "g": grade])
     UserDefaults.standard.set(list, forKey: storageKey)
+  }
+
+  /// Chuyển các lần chấm bằng nút màu trong khung nhấn giữ vào cùng sổ này.
+  func collect() {
+    AnswerBox.take { item in
+      append(wordId: item.id, grade: item.grade)
+      let info = (try? JSONSerialization.jsonObject(with: item.info)) as? [String: Any] ?? [:]
+      // Khung nhấn giữ đã thử hẹn; hẹn lại cùng mã ở đây phòng khi iOS không cho nó hẹn.
+      AnswerBox.remind(id: item.id, grade: item.grade, title: item.title, info: info, at: item.at)
+    }
   }
 
   func read() -> [[String: Int]] {
@@ -68,6 +70,7 @@ public final class AnswerLogSubscriber: ExpoAppDelegateSubscriber {
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
   ) -> Bool {
     NotificationCenterManager.shared.addDelegate(AnswerLog.shared)
+    AnswerBox.open()
     return true
   }
 }
@@ -77,7 +80,8 @@ public final class AnswerLogModule: Module {
     Name("AnswerLog")
 
     Function("read") { () -> [[String: Int]] in
-      AnswerLog.shared.read()
+      AnswerLog.shared.collect()
+      return AnswerLog.shared.read()
     }
 
     Function("drop") { (count: Int) in
