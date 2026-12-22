@@ -172,8 +172,11 @@ export const splitExample = (ex: string, en: string): [string, string, string] =
 
 // ---------- Một lượt ôn ----------
 export type Session = { queue: number[]; total: number; first: Record<number, Grade> };
+/** Khoảng 3 trong 10 thẻ dành cho từ chưa ôn, thêm gần nhất trước. Còn lại lấy theo mức hay quên. */
 export const begin = (words: Word[], n: number, rnd = Math.random): Session => {
-  const queue = sample(words, n, rnd).map((w) => w.id);
+  const fresh = words.filter((w) => !w.h.length).sort((a, b) => b.day.localeCompare(a.day) || b.id - a.id).slice(0, Math.round(n * 0.3));
+  const queue = sample(words.filter((w) => !fresh.includes(w)), n - fresh.length, rnd).map((w) => w.id);
+  for (const w of fresh) queue.splice(Math.floor(rnd() * (queue.length + 1)), 0, w.id); // xen kẽ, không dồn một chỗ
   return { queue, total: queue.length, first: {} };
 };
 /**

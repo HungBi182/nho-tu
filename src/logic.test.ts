@@ -100,3 +100,17 @@ test('đọc dữ liệu cũ thiếu trường, không trùng id', () => {
   assert.equal(s.opt.to, 21);
   assert.equal(L.withSamples(s).words.length, 6);
 });
+
+test('lượt ôn: 3 trong 10 thẻ cho từ mới nhất chưa ôn, thiếu thì bù theo mức hay quên', () => {
+  const w = (id: number, day: string, h: number[]) => ({ id, en: `w${id}`, vi: 'x', ex: '', day, h }) as any;
+  const hard = Array.from({ length: 40 }, (_, i) => w(i + 1, '2026-12-22', [0, 0, 0, 0, 0]));
+  const fresh = [w(50, '2026-12-01', []), w(51, '2026-12-20', []), w(52, '2026-12-22', []), w(53, '2026-12-22', []), w(54, '2026-11-01', [])];
+  for (let i = 0; i < 200; i++) {
+    const { queue, total } = L.begin([...hard, ...fresh], 10);
+    assert.equal(total, 10); assert.equal(new Set(queue).size, 10);
+    for (const id of [53, 52, 51]) assert.ok(queue.includes(id));
+  }
+  assert.equal(L.begin(hard, 10).total, 10); // không có từ mới
+  assert.equal(L.begin(fresh, 10).total, 5); // toàn từ mới, ít hơn một lượt
+  assert.equal(L.begin([fresh[0]], 1).total, 1);
+});
