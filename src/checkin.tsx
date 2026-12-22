@@ -2,8 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Image, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { iso } from './logic';
-import { setLove, useLove } from './love';
-import { photoUri } from './love-photo';
+import { answered, useLove } from './love';
 import { Btn, C, Card, Dots, hard, Icon, IconBtn, T } from './ui';
 
 /** ask: câu hỏi mỗi ngày. pay: gói mở từ nút Không. store: gói mở từ Cài đặt, bấm X thì về Cài đặt. */
@@ -35,7 +34,7 @@ function Polaroid({ name, ratio, text }: { name: string; ratio: number; text: st
   return (
     <View style={{ alignSelf: 'center', padding: 11, paddingBottom: 0, backgroundColor: C.white, borderWidth: 3, borderColor: C.ink, borderRadius: 8, boxShadow: hard(4), transform: [{ rotate: '-3deg' }] }}>
       <View style={{ width: W + 4, height: H + 4, borderWidth: 2, borderColor: C.ink, borderRadius: 4, overflow: 'hidden' }}>
-        <Image source={{ uri: photoUri(name) }} onError={() => setBad(true)} accessibilityLabel={`Ảnh ${text}`} style={{ position: 'absolute', width: w, height: h, left: (W - w) / 2, top: (H - h) * 0.3 }} />
+        <Image source={{ uri: name }} onError={() => setBad(true)} accessibilityLabel={`Ảnh ${text}`} style={{ position: 'absolute', width: w, height: h, left: (W - w) / 2, top: (H - h) * 0.3 }} />
       </View>
       <T b style={{ textAlign: 'center', paddingVertical: 8 }} numberOfLines={1}>{text}</T>
       <Tape at={{ left: -28, top: 0 }} />
@@ -48,7 +47,8 @@ export function CheckIn({ gate, setGate, toast }: { gate: Gate; setGate: (g: Gat
   const l = useLove();
   const inset = useSafeAreaInsets();
   const [broken, setBroken] = useState(false);
-  const her = l.her.trim(), me = l.me.trim();
+  if (!l) return null;
+  const { her, me } = l;
 
   if (gate === 'ask')
     return (
@@ -57,10 +57,10 @@ export function CheckIn({ gate, setGate, toast }: { gate: Gate; setGate: (g: Gat
           <T b s={17} style={{ textAlign: 'center' }}>THÔNG BÁO TỪ DEV {me.toUpperCase()}</T>
         </View>
         <View style={{ paddingTop: 24, paddingBottom: 22, paddingLeft: 18, paddingRight: 22, gap: 18 }}>
-          {!!l.photo && <Polaroid key={l.photo} name={l.photo} ratio={l.ratio} text={`${me} & ${her}`} />}
+          <Polaroid name={l.photo} ratio={l.ratio} text={`${me} & ${her}`} />
           <T b s={26} accessibilityRole="header" style={{ textAlign: 'center', lineHeight: 33, letterSpacing: -0.4 }}>Hôm nay {her} có yêu {me} không?</T>
           <View style={{ gap: 14 }}>
-            <Btn big bg={C.mint} title="CÓ" onPress={() => { setLove({ last: iso(new Date()) }); setGate(null); toast('Mai app sẽ hỏi lại'); }} />
+            <Btn big bg={C.mint} title="CÓ" onPress={() => { answered(iso(new Date())); setGate(null); toast('Mai app sẽ hỏi lại'); }} />
             <Btn big bg={C.pink} title="KHÔNG" onPress={() => setGate('pay')} />
           </View>
         </View>
@@ -99,8 +99,8 @@ export function CheckIn({ gate, setGate, toast }: { gate: Gate; setGate: (g: Gat
           </Card>
         </ScrollView>
         <View style={{ backgroundColor: C.cream, borderTopWidth: 3, borderColor: C.ink, paddingTop: 14, paddingLeft: 14, paddingRight: 19, paddingBottom: Math.max(inset.bottom, 12), gap: 10 }}>
-          <Btn big bg={C.yellow} title="Tiếp tục • 500.000đ" onPress={() => setBroken(true)} />
-          <T s={13} style={{ textAlign: 'center' }}>500.000đ mỗi lần bấm. Tự động hết hạn sau 24 giờ.</T>
+          <Btn big bg={C.yellow} title="Tiếp tục • 999.999đ" onPress={() => setBroken(true)} />
+          <T s={13} style={{ textAlign: 'center' }}>999.999đ mỗi lần bấm. Tự động hết hạn sau 24 giờ.</T>
           <T s={13} c={C.muted} style={{ textAlign: 'center' }}>Khôi phục giao dịch  •  Điều khoản  •  Quyền riêng tư</T>
         </View>
       </View>

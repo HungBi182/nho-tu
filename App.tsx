@@ -11,6 +11,7 @@ import { loadAsked } from './src/asked';
 import { CheckIn, type Gate } from './src/checkin';
 import { iso } from './src/logic';
 import { due, getLove, loadLove } from './src/love';
+import { readLove } from './src/love-file';
 import { forgetWord, startNotifications } from './src/notify';
 import { Review } from './src/review';
 import { Home, Settings, Words, type Filter, type Nav } from './src/screens';
@@ -26,7 +27,7 @@ export default function App() {
   const [fonts, fontError] = useFonts({ SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold });
   const [ready, setReady] = useState(false);
   useEffect(() => {
-    void Promise.all([load(), loadLove()]).finally(() => setReady(true));
+    void Promise.all([load(), loadLove(readLove)]).finally(() => setReady(true));
   }, []);
   if (!ready || !(fonts || fontError)) return <View style={{ flex: 1, backgroundColor: C.yellow }} />;
   return (

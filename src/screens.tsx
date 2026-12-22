@@ -4,8 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { byWeight, dayName, hhmm, iso, last, misses, needExample, pick, shift, slotMinutes, streak, withSamples, type Options } from './logic';
 import { setKey, testKey, useKeys, useUsage, type Provider } from './ai';
 import type { Gate } from './checkin';
-import { named, setLove, useLove } from './love';
-import { choosePhoto, removePhoto } from './love-photo';
+import { useLove } from './love';
 import { backupName, fromBackup, merge, sizeOf, toBackup } from './backup';
 import { pickText, shareText } from './files';
 import { allowed, askPermission, sendTest } from './notify';
@@ -278,51 +277,8 @@ function KeyRow({ p, name, note, url, end }: (typeof AI)[number] & { end: boolea
   );
 }
 
-/** Chỉ hiện sau khi nhấn giữ chữ Cài đặt 3 giây. */
-function Secret({ nav }: { nav: Nav }) {
-  const l = useLove();
-  const [msg, setMsg] = useState('');
-  const toggle = (on: boolean) => {
-    setMsg(on && !named(l) ? 'Nhập đủ hai tên trước nhé.' : '');
-    if (!on || named(l)) setLove({ on });
-  };
-  const pickPhoto = async () => {
-    setMsg('');
-    try {
-      await choosePhoto();
-    } catch {
-      setMsg('Không lấy được ảnh này. Thử ảnh khác nhé.');
-    }
-  };
-  const name = (label: string, k: 'her' | 'me') => (
-    <View style={{ gap: 6 }}>
-      <T b s={14}>{label}</T>
-      <Field value={l[k]} onChangeText={(t) => setLove({ [k]: t, ...(!t.trim() && { on: false }) })} accessibilityLabel={label} autoCapitalize="words" autoCorrect={false} maxLength={20} returnKeyType="done" />
-    </View>
-  );
-  return (
-    <View>
-      <Title>Câu hỏi mỗi ngày</Title>
-      <Card style={{ gap: 14 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-          <T>Hỏi khi mở app</T>
-          <Toggle label="Hỏi khi mở app" value={l.on} onChange={toggle} />
-        </View>
-        {name('Tên người được hỏi', 'her')}
-        {name('Tên bạn', 'me')}
-        {!!msg && <Alert>{msg}</Alert>}
-        <Btn title={l.photo ? 'Đổi ảnh khác' : 'Chọn ảnh hai người'} onPress={() => void pickPhoto()} />
-        {!!l.photo && <Link title="Bỏ ảnh" onPress={removePhoto} />}
-        <Btn bg={C.yellow} title="Xem thử" onPress={() => (named(l) ? nav.gate('ask') : setMsg('Nhập đủ hai tên trước nhé.'))} />
-        <T s={14} c={C.muted}>Mỗi ngày hỏi 1 lần, tới khi bấm Có. Tên và ảnh chỉ nằm trên máy này. Rời Cài đặt là mục này ẩn đi.</T>
-      </Card>
-    </View>
-  );
-}
-
 export function Settings({ nav }: { nav: Nav }) {
   const love = useLove();
-  const [secret, setSecret] = useState(false);
   const s = useStore();
   const o = s.opt;
   const top = useSafeAreaInsets().top;
@@ -365,13 +321,10 @@ export function Settings({ nav }: { nav: Nav }) {
     <View style={{ flex: 1 }}>
       <Dots />
       <Head bg={C.white} top={top}>
-        <Pressable delayLongPress={3000} onLongPress={() => setSecret(true)}>
-          <T b accessibilityRole="header" style={st.h1}>Cài đặt</T>
-        </Pressable>
+        <T b accessibilityRole="header" style={st.h1}>Cài đặt</T>
       </Head>
       <ScrollView contentContainerStyle={page} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-        {secret && <Secret nav={nav} />}
-        {love.on && (
+        {love && (
           <Pressable accessibilityRole="button" accessibilityLabel="Nâng cấp gói" onPress={() => nav.gate('store')} style={({ pressed }) => [st.card, { backgroundColor: C.yellow, flexDirection: 'row', alignItems: 'center', gap: 14 }, press(pressed, 6)]}>
             <Icon n="crown" s={38} w={2} />
             <View style={{ flex: 1 }}>

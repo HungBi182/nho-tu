@@ -29,6 +29,6 @@ Apple ID miễn phí thì app hết hạn sau 7 ngày. Cài đè bằng đúng A
 - `src/lookup.ts`, `src/ask.tsx`: câu hỏi gửi AI và tab Tra cứu. AI chỉ được gọi khi bấm nút.
 - `src/asked.ts`: 100 câu AI trả lời gần nhất, xem lại không tốn lượt.
 - `src/backup.ts`, `src/files.ts`: sao lưu và khôi phục bằng file.
-- `src/love.ts`, `src/checkin.tsx`: câu hỏi vui mỗi ngày, tắt sẵn. Nhấn giữ chữ Cài đặt 3 giây để bật; tên và ảnh chỉ nằm trên máy.
+- `src/love.ts`, `src/checkin.tsx`: câu hỏi vui mỗi ngày, chỉ có ở bản cài ghép thêm `rieng.json` và `rieng.jpg` bằng `tools/private-ipa.mjs`. Bản build từ repo không có.
 - `src/usage.ts`: số lượt AI còn lại, hiện trong Cài đặt.
 - `src/ui.tsx`: màu và font ở đầu file.
