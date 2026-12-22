@@ -1,10 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Linking, ScrollView, SectionList, View, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { byWeight, dayName, hhmm, iso, last, misses, needExample, pick, shift, slotMinutes, streak, withSamples, type Options } from './logic';
-import { setKey, testKey, useKeys, type Provider } from './ai';
+import { setKey, testKey, useKeys, useUsage, type Provider } from './ai';
 import { allowed, askPermission, sendTest } from './notify';
 import { update, useStore } from './store';
+import { describe } from './usage';
 import { Alert, Btn, C, Card, DayHead, Dots, Field, hard, Head, Icon, IconBtn, Link, Seg, st, T, Tag, Title, Toggle, WordCard, WordRow } from './ui';
 
 export type Nav = {
@@ -197,6 +198,33 @@ const AI: { p: Provider; name: string; note: string; url: string }[] = [
   { p: 'groq', name: 'Groq', note: 'Dùng trước', url: 'https://console.groq.com/keys' },
   { p: 'gemini', name: 'Google Gemini', note: 'Dự phòng khi Groq hết lượt', url: 'https://aistudio.google.com/apikey' },
 ];
+/** Groq có thanh số lượt còn lại; Gemini chỉ có số đã dùng vì Google không báo. */
+function Quota({ p }: { p: Provider }) {
+  const usage = useUsage();
+  const keys = useKeys();
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 20_000);
+    return () => clearInterval(t);
+  }, []);
+  const at = Math.max(now, Date.now());
+  const q = describe(p, usage, at);
+  const other: Provider = p === 'groq' ? 'gemini' : 'groq';
+  const swap = q.out && !!keys[other] && usage[other].wait <= at;
+  return (
+    <View accessible style={{ gap: 6, marginTop: 4 }}>
+      <T b s={15}>{q.text}</T>
+      {q.bar !== null && (
+        <View style={{ height: 22, borderRadius: 11, borderWidth: 2.5, borderColor: C.ink, backgroundColor: q.out ? C.pink : C.white, overflow: 'hidden' }}>
+          {!q.out && <View style={{ width: `${q.bar * 100}%`, height: '100%', backgroundColor: C.yellow, borderRightWidth: q.bar < 1 ? 2.5 : 0, borderColor: C.ink }} />}
+        </View>
+      )}
+      {q.out && q.bar === null && <Tag bg={C.pink}>Tạm hết lượt</Tag>}
+      {!!q.note && <T s={14} c={C.muted}>{q.note}{swap ? ` Trong lúc chờ, app dùng ${other === 'groq' ? 'Groq' : 'Gemini'}.` : ''}</T>}
+    </View>
+  );
+}
+
 function KeyRow({ p, name, note, url, end }: (typeof AI)[number] & { end: boolean }) {
   const saved = useKeys()[p];
   const [text, setText] = useState('');
@@ -228,7 +256,10 @@ function KeyRow({ p, name, note, url, end }: (typeof AI)[number] & { end: boolea
         {saved ? <Tag bg={C.mint}>Đã kết nối</Tag> : null}
       </View>
       {saved ? (
-        <Link title="Gỡ khoá" onPress={() => void setKey(p, '').catch(() => setMsg('Không gỡ được. Thử lại nhé.'))} />
+        <>
+          <Quota p={p} />
+          <Link title="Gỡ khoá" onPress={() => void setKey(p, '').catch(() => setMsg('Không gỡ được. Thử lại nhé.'))} />
+        </>
       ) : (
         <>
           <Field value={text} onChangeText={setText} placeholder="Dán khoá API vào đây" accessibilityLabel={`Khoá API ${name}`} secureTextEntry autoCapitalize="none" autoCorrect={false} returnKeyType="done" onSubmitEditing={() => void save()} />

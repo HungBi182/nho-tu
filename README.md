@@ -25,4 +25,5 @@ Apple ID miễn phí thì app hết hạn sau 7 ngày. Cài đè bằng đúng A
 - `modules/answer-log`: phần Swift ghi lần chấm trên thông báo khi app đã tắt.
 - `targets/meaning`, `plugins/with-meaning.js`: thẻ vàng khi nhấn giữ thông báo. Hai nút màu chỉ hiện khi bản cài có quyền App Group, không có thì dùng nút của iOS.
 - `src/ai.ts`: gọi Groq, dự phòng Gemini, tự viết câu ví dụ. Tên model ở đầu file.
+- `src/usage.ts`: số lượt AI còn lại, hiện trong Cài đặt.
 - `src/ui.tsx`: màu và font ở đầu file.

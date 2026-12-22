@@ -1,8 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { useSyncExternalStore } from 'react';
 import { AppState, Platform } from 'react-native';
 import { fillExamples, needExample, type Word } from './logic';
 import { get, subscribe, update } from './store';
+import { noUsage, readGemini, readGroq, type Usage } from './usage';
 
 // Nhà cung cấp hay ngừng model cũ. Khi đó đổi tên model ở đây.
 const GROQ = 'openai/gpt-oss-120b';
@@ -23,16 +25,37 @@ export const useKeys = () => useSyncExternalStore(onKeys, () => keys, () => keys
 export const setKey = async (p: Provider, key: string) => {
   if (native) await (key ? SecureStore.setItemAsync(`key-${p}`, key) : SecureStore.deleteItemAsync(`key-${p}`));
   keys = { ...keys, [p]: key };
+  if (!key) setUsage({ [p]: noUsage[p] }); // khoá sau có thể là của tài khoản khác
   subs.forEach((f) => f());
   void fill();
 };
 
+// ---------- Số lượt còn lại ----------
+const USAGE = 'nho-tu-ai';
+let usage = noUsage;
+export const useUsage = () => useSyncExternalStore(onKeys, () => usage, () => usage);
+const setUsage = (p: Partial<Usage>) => {
+  usage = { ...usage, ...p };
+  subs.forEach((f) => f());
+  AsyncStorage.setItem(USAGE, JSON.stringify(usage)).catch(() => {});
+};
+const record = async (p: Provider, r: Response) => {
+  try {
+    const now = Date.now();
+    if (p === 'groq') return setUsage({ groq: readGroq(usage.groq, r.status, (k) => r.headers.get(k), now) });
+    setUsage({ gemini: readGemini(usage.gemini, r.status, r.ok ? '' : await r.text(), now) });
+  } catch {
+    // Không đọc được số lượt thì thôi, câu trả lời vẫn dùng được.
+  }
+};
+
 // ---------- Gọi AI ----------
-const post = async (url: string, headers: Record<string, string>, body: object) => {
+const post = async (p: Provider, url: string, headers: Record<string, string>, body: object) => {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), 25_000);
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body), signal: stop.signal });
+    await record(p, r);
     if (!r.ok) throw Object.assign(new Error(`HTTP ${r.status}`), { status: r.status });
     return await r.json();
   } finally {
@@ -41,7 +64,7 @@ const post = async (url: string, headers: Record<string, string>, body: object) 
 };
 const call: Record<Provider, (prompt: string, key: string) => Promise<unknown>> = {
   groq: async (prompt, key) => {
-    const r = await post('https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${key}` }, {
+    const r = await post('groq', 'https://api.groq.com/openai/v1/chat/completions', { Authorization: `Bearer ${key}` }, {
       model: GROQ,
       reasoning_effort: 'low',
       response_format: { type: 'json_object' },
@@ -50,18 +73,19 @@ const call: Record<Provider, (prompt: string, key: string) => Promise<unknown>> 
     return JSON.parse(r.choices[0].message.content);
   },
   gemini: async (prompt, key) => {
-    const r = await post(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI}:generateContent`, { 'x-goog-api-key': key }, {
+    const r = await post('gemini', `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI}:generateContent`, { 'x-goog-api-key': key }, {
       contents: [{ role: 'user', parts: [{ text: prompt }] }],
       generationConfig: { responseMimeType: 'application/json' },
     });
     return JSON.parse(r.candidates[0].content.parts.map((p: { text?: string }) => p.text ?? '').join(''));
   },
 };
-/** Hỏi Groq trước; lỗi hay hết lượt thì chuyển sang Gemini. */
+/** Hỏi Groq trước; lỗi hay hết lượt thì chuyển sang Gemini. Bên nào đang chờ cấp lại lượt thì để sau cùng. */
 export const askJson = async (prompt: string): Promise<unknown> => {
   let err: unknown = new Error('Chưa có khoá API');
-  for (const p of ['groq', 'gemini'] as const) {
-    if (!keys[p]) continue;
+  const waiting = (p: Provider) => Number(usage[p].wait > Date.now());
+  const order = (['groq', 'gemini'] as const).filter((p) => keys[p]).sort((a, b) => waiting(a) - waiting(b));
+  for (const p of order) {
     try {
       return await call[p](prompt, keys[p]);
     } catch (e) {
@@ -122,6 +146,12 @@ export const startAI = () => {
     void fill();
   };
   void (async () => {
+    try {
+      const old = JSON.parse((await AsyncStorage.getItem(USAGE)) ?? '{}') as Partial<Usage>;
+      usage = { groq: { ...noUsage.groq, ...old.groq }, gemini: { ...noUsage.gemini, ...old.gemini } };
+    } catch {
+      // Hỏng thì đếm lại từ đầu.
+    }
     if (native) {
       try {
         const [groq, gemini] = await Promise.all([SecureStore.getItemAsync('key-groq'), SecureStore.getItemAsync('key-gemini')]);

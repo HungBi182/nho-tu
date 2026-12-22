@@ -29,7 +29,7 @@
     "android": "expo start --android",
     "ios": "expo start --ios",
     "web": "expo start --web",
-    "test": "node --no-warnings --experimental-test-module-mocks --test --test-force-exit src/logic.test.ts src/notify.test.ts src/ai.test.ts",
+    "test": "node --no-warnings --experimental-test-module-mocks --test --test-force-exit src/logic.test.ts src/notify.test.ts src/ai.test.ts src/usage.test.ts",
     "check": "tsc --noEmit"
   },
   "private": true
